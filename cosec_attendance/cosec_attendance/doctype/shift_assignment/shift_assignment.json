@@ -1,0 +1,108 @@
+{
+ "doctype": "DocType",
+ "name": "Shift Assignment",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "options": "COSEC Employee",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "shift_configuration",
+   "fieldtype": "Link",
+   "label": "Shift Configuration",
+   "options": "Shift Configuration",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_sa",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From Date",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To Date",
+   "description": "Leave blank for an open-ended assignment (until superseded by a newer Shift Assignment row)."
+  },
+  {
+   "fieldname": "section_break_source",
+   "fieldtype": "Section Break",
+   "label": "Source",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "source_shift_schedule",
+   "fieldtype": "Link",
+   "label": "Generated From Shift Schedule",
+   "options": "Shift Schedule",
+   "read_only": 1,
+   "description": "Populated automatically when this row was bulk-generated from a Shift Schedule rotation, rather than entered manually."
+  },
+  {
+   "fieldname": "is_manual_override",
+   "fieldtype": "Check",
+   "label": "Manual Override (Change Schedule)",
+   "default": "0",
+   "description": "Mirrors COSEC's 'Change Schedule' \u2014 an admin override of the normally-scheduled shift for this employee/date range."
+  },
+  {
+   "fieldname": "synced_to_device",
+   "fieldtype": "Check",
+   "label": "Synced to Device",
+   "default": "0",
+   "read_only": 1,
+   "description": "COSEC pushes shift/schedule changes down to devices so on-device grace windows and valid punch times match. Set by the Phase 3 device-sync job."
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "hash",
+ "title_field": "employee"
+}

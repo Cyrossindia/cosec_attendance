@@ -1,0 +1,107 @@
+{
+ "doctype": "DocType",
+ "name": "Holiday Schedule",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "schedule_name",
+   "fieldtype": "Data",
+   "label": "Schedule Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From Date",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To Date",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_hs",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "is_default",
+   "fieldtype": "Check",
+   "label": "Is Default Schedule",
+   "default": "0"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled",
+   "default": "0"
+  },
+  {
+   "fieldname": "section_break_holidays",
+   "fieldtype": "Section Break",
+   "label": "Holidays"
+  },
+  {
+   "fieldname": "holidays",
+   "fieldtype": "Table",
+   "label": "Holiday List",
+   "options": "Holiday"
+  },
+  {
+   "fieldname": "section_break_get",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "weekly_off",
+   "fieldtype": "Select",
+   "label": "Add Weekly Off From",
+   "options": "\nWeek Off Group"
+  },
+  {
+   "fieldname": "week_off_group",
+   "fieldtype": "Link",
+   "label": "Week Off Group",
+   "options": "Week Off Group",
+   "depends_on": "eval:doc.weekly_off=='Week Off Group'",
+   "description": "Optional helper \u2014 used by a 'Get Weekly Off Dates' button (implemented in Phase 4 controller logic) to bulk-append weekly-off dates into the Holidays table above."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "field:schedule_name",
+ "title_field": "schedule_name"
+}

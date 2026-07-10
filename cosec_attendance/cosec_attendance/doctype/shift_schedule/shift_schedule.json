@@ -1,0 +1,129 @@
+{
+ "doctype": "DocType",
+ "name": "Shift Schedule",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "schedule_title",
+   "fieldtype": "Data",
+   "label": "Schedule Title",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled",
+   "default": "0"
+  },
+  {
+   "fieldname": "section_break_scope",
+   "fieldtype": "Section Break",
+   "label": "Scope"
+  },
+  {
+   "fieldname": "enterprise_group",
+   "fieldtype": "Link",
+   "label": "Apply To Enterprise Group",
+   "options": "Enterprise Group",
+   "in_list_view": 1,
+   "description": "Rotation applies to all COSEC Employees under this group (e.g. a Department)."
+  },
+  {
+   "fieldname": "week_off_group",
+   "fieldtype": "Link",
+   "label": "Week Off Group",
+   "options": "Week Off Group"
+  },
+  {
+   "fieldname": "column_break_scope",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From Date",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To Date"
+  },
+  {
+   "fieldname": "section_break_rotation",
+   "fieldtype": "Section Break",
+   "label": "Rotation Pattern"
+  },
+  {
+   "fieldname": "is_rotating",
+   "fieldtype": "Check",
+   "label": "Is Rotating Shift",
+   "default": "0",
+   "description": "e.g. General -> Night -> General. If unchecked, the single Shift Configuration below applies for the whole date range."
+  },
+  {
+   "fieldname": "shift_configuration",
+   "fieldtype": "Link",
+   "label": "Shift Configuration",
+   "options": "Shift Configuration",
+   "depends_on": "eval:doc.is_rotating==0"
+  },
+  {
+   "fieldname": "column_break_rotation",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "rotation_cycle_days",
+   "fieldtype": "Int",
+   "label": "Rotation Cycle Length (days)",
+   "depends_on": "eval:doc.is_rotating==1",
+   "description": "e.g. 7 for a weekly rotation, 21 for a 3-week rotation."
+  },
+  {
+   "fieldname": "section_break_pattern_table",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.is_rotating==1"
+  },
+  {
+   "fieldname": "rotation_pattern",
+   "fieldtype": "Table",
+   "label": "Rotation Pattern",
+   "options": "Shift Rotation Row"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "hash",
+ "title_field": "schedule_title"
+}

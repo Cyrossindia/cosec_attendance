@@ -1,0 +1,130 @@
+{
+ "doctype": "DocType",
+ "name": "Week Off Group",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "group_name",
+   "fieldtype": "Data",
+   "label": "Group Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled",
+   "default": "0"
+  },
+  {
+   "fieldname": "section_break_days",
+   "fieldtype": "Section Break",
+   "label": "Week-Off Days"
+  },
+  {
+   "fieldname": "monday",
+   "fieldtype": "Check",
+   "label": "Monday"
+  },
+  {
+   "fieldname": "tuesday",
+   "fieldtype": "Check",
+   "label": "Tuesday"
+  },
+  {
+   "fieldname": "wednesday",
+   "fieldtype": "Check",
+   "label": "Wednesday"
+  },
+  {
+   "fieldname": "column_break_days",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "thursday",
+   "fieldtype": "Check",
+   "label": "Thursday"
+  },
+  {
+   "fieldname": "friday",
+   "fieldtype": "Check",
+   "label": "Friday"
+  },
+  {
+   "fieldname": "column_break_days_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "saturday",
+   "fieldtype": "Check",
+   "label": "Saturday"
+  },
+  {
+   "fieldname": "sunday",
+   "fieldtype": "Check",
+   "label": "Sunday",
+   "default": "1"
+  },
+  {
+   "fieldname": "section_break_alt",
+   "fieldtype": "Section Break",
+   "label": "Alternate Week-Off (optional)",
+   "collapsible": 1,
+   "description": "For patterns like '2nd & 4th Saturday off' rather than a fixed weekday every week."
+  },
+  {
+   "fieldname": "has_alternate_pattern",
+   "fieldtype": "Check",
+   "label": "Use Alternate Saturday/Sunday Pattern",
+   "default": "0"
+  },
+  {
+   "fieldname": "alternate_weekday",
+   "fieldtype": "Select",
+   "label": "Alternate Weekday",
+   "options": "Saturday\nSunday",
+   "depends_on": "eval:doc.has_alternate_pattern==1"
+  },
+  {
+   "fieldname": "alternate_occurrences",
+   "fieldtype": "Select",
+   "label": "Which Occurrence(s) in Month",
+   "options": "1st\n2nd\n3rd\n4th\n5th\n1st & 3rd\n2nd & 4th\nAll",
+   "depends_on": "eval:doc.has_alternate_pattern==1"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "field:group_name",
+ "title_field": "group_name"
+}

@@ -1,0 +1,218 @@
+{
+ "doctype": "DocType",
+ "name": "Shift Configuration",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "shift_name",
+   "fieldtype": "Data",
+   "label": "Shift Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "shift_id",
+   "fieldtype": "Data",
+   "label": "Shift ID (short code)",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled",
+   "default": "0"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "section_break_type",
+   "fieldtype": "Section Break",
+   "label": "Shift Type"
+  },
+  {
+   "fieldname": "shift_type",
+   "fieldtype": "Select",
+   "label": "Shift Type",
+   "reqd": 1,
+   "default": "Normal",
+   "in_list_view": 1,
+   "options": "Normal\nField Break\nRest Day",
+   "description": "Normal: one week-off per week. Field Break: ~20-day break after ~2 months (field/remote workforce). Rest Day: week-off after a longer block of 10-12 working days rather than weekly."
+  },
+  {
+   "fieldname": "column_break_type",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "rest_day_block_length",
+   "fieldtype": "Int",
+   "label": "Working Days Before Rest Day",
+   "depends_on": "eval:doc.shift_type=='Rest Day'",
+   "description": "e.g. 10-12 working days before the rest day falls due."
+  },
+  {
+   "fieldname": "field_break_cycle_days",
+   "fieldtype": "Int",
+   "label": "Working Days Before Field Break",
+   "depends_on": "eval:doc.shift_type=='Field Break'",
+   "default": 60
+  },
+  {
+   "fieldname": "field_break_duration_days",
+   "fieldtype": "Int",
+   "label": "Field Break Duration (days)",
+   "depends_on": "eval:doc.shift_type=='Field Break'",
+   "default": 20
+  },
+  {
+   "fieldname": "section_break_timing",
+   "fieldtype": "Section Break",
+   "label": "Shift Timings"
+  },
+  {
+   "fieldname": "start_time",
+   "fieldtype": "Time",
+   "label": "Start Time",
+   "reqd": 1
+  },
+  {
+   "fieldname": "end_time",
+   "fieldtype": "Time",
+   "label": "End Time",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_timing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "duration",
+   "fieldtype": "Duration",
+   "label": "Duration (auto)",
+   "read_only": 1,
+   "description": "Auto-calculated from Start/End Time; overnight shifts (end < start) are handled by controller logic."
+  },
+  {
+   "fieldname": "is_night_shift",
+   "fieldtype": "Check",
+   "label": "Crosses Midnight",
+   "default": "0"
+  },
+  {
+   "fieldname": "section_break_calc",
+   "fieldtype": "Section Break",
+   "label": "Attendance Calculation"
+  },
+  {
+   "fieldname": "attendance_calculation_type",
+   "fieldtype": "Select",
+   "label": "Attendance Calculation Type",
+   "reqd": 1,
+   "default": "Shift Based",
+   "options": "Shift Based\nCustom Work Hours"
+  },
+  {
+   "fieldname": "column_break_calc",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "min_hours_half_day",
+   "fieldtype": "Float",
+   "label": "Minimum Hours Required \u2014 Half Day",
+   "depends_on": "eval:doc.attendance_calculation_type=='Shift Based'"
+  },
+  {
+   "fieldname": "min_hours_full_day",
+   "fieldtype": "Float",
+   "label": "Minimum Hours Required \u2014 Full Day",
+   "depends_on": "eval:doc.attendance_calculation_type=='Shift Based'"
+  },
+  {
+   "fieldname": "section_break_eligible",
+   "fieldtype": "Section Break",
+   "label": "Eligible Hours Window",
+   "depends_on": "eval:doc.attendance_calculation_type=='Shift Based'",
+   "description": "Restricts which punches count toward the minimum \u2014 hours worked well outside the shift window (beyond the allowed deviation) don't count, so an employee working oddly-timed hours may still be marked absent/half-day despite logging enough total time."
+  },
+  {
+   "fieldname": "restrict_to_shift_window",
+   "fieldtype": "Check",
+   "label": "Minimum Hours Required Within Shift Duration",
+   "default": "0"
+  },
+  {
+   "fieldname": "column_break_eligible",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "allowed_deviation_before_minutes",
+   "fieldtype": "Int",
+   "label": "Allowed Deviation Before Shift Start (minutes)",
+   "depends_on": "eval:doc.restrict_to_shift_window==1"
+  },
+  {
+   "fieldname": "allowed_deviation_after_minutes",
+   "fieldtype": "Int",
+   "label": "Allowed Deviation After Shift End (minutes)",
+   "depends_on": "eval:doc.restrict_to_shift_window==1"
+  },
+  {
+   "fieldname": "section_break_custom_hours",
+   "fieldtype": "Section Break",
+   "label": "Custom Work Hours Parameters",
+   "depends_on": "eval:doc.attendance_calculation_type=='Custom Work Hours'"
+  },
+  {
+   "fieldname": "custom_min_hours_half_day",
+   "fieldtype": "Float",
+   "label": "Minimum Hours \u2014 Half Day"
+  },
+  {
+   "fieldname": "custom_min_hours_full_day",
+   "fieldtype": "Float",
+   "label": "Minimum Hours \u2014 Full Day"
+  },
+  {
+   "fieldname": "custom_max_hours_per_day",
+   "fieldtype": "Float",
+   "label": "Maximum Countable Hours per Day"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "field:shift_name",
+ "title_field": "shift_name"
+}
