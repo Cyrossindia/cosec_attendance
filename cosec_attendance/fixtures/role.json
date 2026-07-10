@@ -1,0 +1,14 @@
+[
+ {
+  "doctype": "Role",
+  "role_name": "COSEC Attendance Manager",
+  "desk_access": 1,
+  "disabled": 0
+ },
+ {
+  "doctype": "Role",
+  "role_name": "COSEC Attendance User",
+  "desk_access": 1,
+  "disabled": 0
+ }
+]

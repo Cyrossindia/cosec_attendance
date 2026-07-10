@@ -1,0 +1,74 @@
+{
+ "doctype": "DocType",
+ "name": "Net Work Hours Policy",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "policy_name",
+   "fieldtype": "Data",
+   "label": "Policy Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "is_default",
+   "fieldtype": "Check",
+   "label": "Is Default Policy",
+   "default": "0"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled",
+   "default": "0"
+  },
+  {
+   "fieldname": "calculation_basis",
+   "fieldtype": "Select",
+   "label": "Calculation Basis",
+   "default": "Eligible Hours Only",
+   "options": "Gross Duration (First-In to Last-Out)\nEligible Hours Only (within shift deviation window)",
+   "description": "Net work hours can be computed from raw first-punch-to-last-punch duration, or restricted to hours worked within the shift's eligible window."
+  },
+  {
+   "fieldname": "combine_with_overtime_policy",
+   "fieldtype": "Link",
+   "label": "Combine With Overtime Policy",
+   "options": "Overtime Policy"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "field:policy_name",
+ "title_field": "policy_name"
+}

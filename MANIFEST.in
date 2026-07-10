@@ -1,0 +1,1 @@
+recursive-include cosec_attendance *.json *.md *.txt *.html *.js *.css

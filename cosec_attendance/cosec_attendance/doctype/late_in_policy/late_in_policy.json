@@ -1,0 +1,88 @@
+{
+ "doctype": "DocType",
+ "name": "Late IN Policy",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "policy_name",
+   "fieldtype": "Data",
+   "label": "Policy Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "is_default",
+   "fieldtype": "Check",
+   "label": "Is Default Policy",
+   "default": "0"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled",
+   "default": "0"
+  },
+  {
+   "fieldname": "grace_period_minutes",
+   "fieldtype": "Int",
+   "label": "Grace Period (minutes)",
+   "default": 0
+  },
+  {
+   "fieldname": "max_late_ins_allowed_per_period",
+   "fieldtype": "Int",
+   "label": "Max Late-INs Allowed per Attendance Period"
+  },
+  {
+   "fieldname": "column_break_late",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "action_on_exceed",
+   "fieldtype": "Select",
+   "label": "Action When Limit Exceeded",
+   "default": "None",
+   "options": "None\nMark Half Day\nMark Absent\nSalary Deduction"
+  },
+  {
+   "fieldname": "reset_on_monthly_process",
+   "fieldtype": "Check",
+   "label": "Reset Counter on Monthly Attendance Process",
+   "default": "1"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "field:policy_name",
+ "title_field": "policy_name"
+}

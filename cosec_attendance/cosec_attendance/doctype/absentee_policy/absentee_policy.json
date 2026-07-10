@@ -1,0 +1,96 @@
+{
+ "doctype": "DocType",
+ "name": "Absentee Policy",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "policy_name",
+   "fieldtype": "Data",
+   "label": "Policy Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "is_default",
+   "fieldtype": "Check",
+   "label": "Is Default Policy",
+   "default": "0"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled",
+   "default": "0"
+  },
+  {
+   "fieldname": "section_break_club",
+   "fieldtype": "Section Break",
+   "label": "Club / Cover Rules"
+  },
+  {
+   "fieldname": "club_cover_sides",
+   "fieldtype": "Select",
+   "label": "Club/Cover Applies On",
+   "default": "Both-Sided",
+   "options": "Single-Sided\nBoth-Sided",
+   "description": "Both-Sided: absence must occur on both the day before AND after a week-off/holiday to convert it to an absence. Single-Sided: either side is enough."
+  },
+  {
+   "fieldname": "full_day_required",
+   "fieldtype": "Check",
+   "label": "Full Day Absence Required to Trigger",
+   "default": "1",
+   "description": "If unchecked, a half-day absence on the adjoining day is also enough to trigger the club/cover rule."
+  },
+  {
+   "fieldname": "column_break_club",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "convert_weekoff_to_absent",
+   "fieldtype": "Check",
+   "label": "Convert Week-Off to Absent When Rule Triggers",
+   "default": "1"
+  },
+  {
+   "fieldname": "convert_holiday_to_absent",
+   "fieldtype": "Check",
+   "label": "Convert Holiday to Absent When Rule Triggers",
+   "default": "0"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "field:policy_name",
+ "title_field": "policy_name"
+}

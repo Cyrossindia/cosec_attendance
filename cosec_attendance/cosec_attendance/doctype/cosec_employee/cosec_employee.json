@@ -1,0 +1,254 @@
+{
+ "doctype": "DocType",
+ "name": "COSEC Employee",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "employee_id",
+   "fieldtype": "Data",
+   "label": "Employee ID",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "default": "Active",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Active\nInactive\nLeft"
+  },
+  {
+   "fieldname": "column_break_id",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "Linked User (login)",
+   "options": "User"
+  },
+  {
+   "fieldname": "erpnext_employee_id",
+   "fieldtype": "Data",
+   "label": "ERPNext Employee ID (optional, no hard link)",
+   "description": "Free-text reference to core ERPNext Employee.name if the hr app happens to be installed. Kept as plain text \u2014 not a Link field \u2014 so this module has zero dependency on hr."
+  },
+  {
+   "fieldname": "section_break_cosec",
+   "fieldtype": "Section Break",
+   "label": "COSEC Credentials"
+  },
+  {
+   "fieldname": "cosec_user_id",
+   "fieldtype": "Data",
+   "label": "COSEC User ID (alphanumeric, max 15 chars)",
+   "unique": 1
+  },
+  {
+   "fieldname": "column_break_cosec",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cosec_ref_user_id",
+   "fieldtype": "Data",
+   "label": "COSEC Ref User ID (numeric, 8 digits)",
+   "unique": 1
+  },
+  {
+   "fieldname": "section_break_org",
+   "fieldtype": "Section Break",
+   "label": "Enterprise Groups"
+  },
+  {
+   "fieldname": "organization",
+   "fieldtype": "Link",
+   "label": "Organization",
+   "options": "Enterprise Group"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Branch",
+   "options": "Enterprise Group"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Department",
+   "options": "Enterprise Group"
+  },
+  {
+   "fieldname": "section",
+   "fieldtype": "Link",
+   "label": "Section",
+   "options": "Enterprise Group"
+  },
+  {
+   "fieldname": "column_break_org",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Link",
+   "label": "Category",
+   "options": "Enterprise Group"
+  },
+  {
+   "fieldname": "grade",
+   "fieldtype": "Link",
+   "label": "Grade",
+   "options": "Enterprise Group"
+  },
+  {
+   "fieldname": "designation",
+   "fieldtype": "Link",
+   "label": "Designation",
+   "options": "Enterprise Group"
+  },
+  {
+   "fieldname": "section_break_custom_groups",
+   "fieldtype": "Section Break",
+   "label": "Custom Groups",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "custom_group_1",
+   "fieldtype": "Link",
+   "label": "Custom Group 1",
+   "options": "Enterprise Group"
+  },
+  {
+   "fieldname": "custom_group_2",
+   "fieldtype": "Link",
+   "label": "Custom Group 2",
+   "options": "Enterprise Group"
+  },
+  {
+   "fieldname": "column_break_cg",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "custom_group_3",
+   "fieldtype": "Link",
+   "label": "Custom Group 3",
+   "options": "Enterprise Group"
+  },
+  {
+   "fieldname": "section_break_policies",
+   "fieldtype": "Section Break",
+   "label": "Policy Assignment",
+   "description": "Leave blank to fall back to whichever policy of each type is marked Is Default."
+  },
+  {
+   "fieldname": "attendance_policy",
+   "fieldtype": "Link",
+   "label": "Attendance Policy",
+   "options": "Attendance Policy"
+  },
+  {
+   "fieldname": "absentee_policy",
+   "fieldtype": "Link",
+   "label": "Absentee Policy",
+   "options": "Absentee Policy"
+  },
+  {
+   "fieldname": "overtime_policy",
+   "fieldtype": "Link",
+   "label": "Overtime Policy",
+   "options": "Overtime Policy"
+  },
+  {
+   "fieldname": "net_work_hours_policy",
+   "fieldtype": "Link",
+   "label": "Net Work Hours Policy",
+   "options": "Net Work Hours Policy"
+  },
+  {
+   "fieldname": "column_break_policies",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "late_in_policy",
+   "fieldtype": "Link",
+   "label": "Late IN Policy",
+   "options": "Late IN Policy"
+  },
+  {
+   "fieldname": "early_out_policy",
+   "fieldtype": "Link",
+   "label": "Early OUT Policy",
+   "options": "Early OUT Policy"
+  },
+  {
+   "fieldname": "c_off_policy",
+   "fieldtype": "Link",
+   "label": "C-OFF Policy",
+   "options": "C-OFF Policy"
+  },
+  {
+   "fieldname": "section_break_contact",
+   "fieldtype": "Section Break",
+   "label": "Other Details",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "date_of_joining",
+   "fieldtype": "Date",
+   "label": "Date of Joining"
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "mobile",
+   "fieldtype": "Data",
+   "label": "Mobile"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "field:employee_id",
+ "title_field": "employee_name"
+}
