@@ -5,5 +5,5 @@ import frappe
 from frappe.model.document import Document
 
 
-class LateInPolicy(Document):
+class LateINPolicy(Document):
 	pass

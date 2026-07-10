@@ -5,5 +5,5 @@ import frappe
 from frappe.model.document import Document
 
 
-class EarlyOutPolicy(Document):
+class EarlyOUTPolicy(Document):
 	pass

@@ -5,5 +5,5 @@ import frappe
 from frappe.model.document import Document
 
 
-class COffPolicy(Document):
+class COFFPolicy(Document):
 	pass

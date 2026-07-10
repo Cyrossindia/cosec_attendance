@@ -5,5 +5,5 @@ import frappe
 from frappe.model.document import Document
 
 
-class CosecEmployee(Document):
+class COSECEmployee(Document):
 	pass

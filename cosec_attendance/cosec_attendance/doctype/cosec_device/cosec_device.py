@@ -5,5 +5,5 @@ import frappe
 from frappe.model.document import Document
 
 
-class CosecDevice(Document):
+class COSECDevice(Document):
 	pass
