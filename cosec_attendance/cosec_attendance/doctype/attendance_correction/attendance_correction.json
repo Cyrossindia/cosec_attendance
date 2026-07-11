@@ -1,0 +1,114 @@
+{
+ "doctype": "DocType",
+ "name": "Attendance Correction",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 1,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "options": "COSEC Employee",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "attendance_date",
+   "fieldtype": "Date",
+   "label": "Attendance Date",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_ac",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "field_changed",
+   "fieldtype": "Select",
+   "label": "Field Changed",
+   "reqd": 1,
+   "options": "Status\nFirst Punch\nLast Punch\nNet Work Hours\nOvertime Hours\nOther"
+  },
+  {
+   "fieldname": "section_break_values",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "old_value",
+   "fieldtype": "Data",
+   "label": "Old Value",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_ac2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "new_value",
+   "fieldtype": "Data",
+   "label": "New Value",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_reason",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason",
+   "reqd": 1
+  },
+  {
+   "fieldname": "corrected_by",
+   "fieldtype": "Link",
+   "label": "Corrected By",
+   "options": "User",
+   "default": "__user"
+  },
+  {
+   "fieldname": "corrected_on",
+   "fieldtype": "Datetime",
+   "label": "Corrected On",
+   "default": "Today"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "submit": 1,
+   "cancel": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "hash",
+ "title_field": "employee"
+}

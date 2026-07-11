@@ -1,0 +1,173 @@
+{
+ "doctype": "DocType",
+ "name": "Attendance Record",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "options": "COSEC Employee",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "attendance_date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_ar1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Present\nAbsent\nHalf Day\nWeek Off\nHoliday\nOn Leave\nOn Duty"
+  },
+  {
+   "fieldname": "shift_configuration",
+   "fieldtype": "Link",
+   "label": "Shift",
+   "options": "Shift Configuration"
+  },
+  {
+   "fieldname": "section_break_punches",
+   "fieldtype": "Section Break",
+   "label": "Punches"
+  },
+  {
+   "fieldname": "first_punch",
+   "fieldtype": "Datetime",
+   "label": "First Punch"
+  },
+  {
+   "fieldname": "last_punch",
+   "fieldtype": "Datetime",
+   "label": "Last Punch"
+  },
+  {
+   "fieldname": "column_break_ar2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_punches",
+   "fieldtype": "Int",
+   "label": "Total Punches Considered"
+  },
+  {
+   "fieldname": "section_break_hours",
+   "fieldtype": "Section Break",
+   "label": "Hours"
+  },
+  {
+   "fieldname": "gross_hours",
+   "fieldtype": "Float",
+   "label": "Gross Hours (First-In to Last-Out)",
+   "precision": "2"
+  },
+  {
+   "fieldname": "net_work_hours",
+   "fieldtype": "Float",
+   "label": "Net Work Hours",
+   "precision": "2"
+  },
+  {
+   "fieldname": "column_break_ar3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "late_by_minutes",
+   "fieldtype": "Int",
+   "label": "Late By (minutes)"
+  },
+  {
+   "fieldname": "early_by_minutes",
+   "fieldtype": "Int",
+   "label": "Early By (minutes)"
+  },
+  {
+   "fieldname": "overtime_hours",
+   "fieldtype": "Float",
+   "label": "Overtime Hours",
+   "precision": "2"
+  },
+  {
+   "fieldname": "section_break_ar_meta",
+   "fieldtype": "Section Break",
+   "label": "Processing Info",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "processed_on",
+   "fieldtype": "Datetime",
+   "label": "Processed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "is_manually_edited",
+   "fieldtype": "Check",
+   "label": "Manually Edited",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "is_locked",
+   "fieldtype": "Check",
+   "label": "Locked (Monthly Process Finalized)",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "submit": 0,
+   "cancel": 0,
+   "amend": 0
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "submit": 0,
+   "cancel": 0
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "format:{employee}-{attendance_date}",
+ "title_field": "employee"
+}

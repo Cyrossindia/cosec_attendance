@@ -1,0 +1,38 @@
+{
+ "doctype": "DocType",
+ "name": "Leave Group Leave Type",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 1,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "leave_type",
+   "fieldtype": "Link",
+   "label": "Leave Type",
+   "options": "Leave Type",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "accrual_frequency",
+   "fieldtype": "Select",
+   "label": "Accrual Frequency",
+   "default": "Monthly",
+   "in_list_view": 1,
+   "options": "None\nMonthly\nYearly"
+  },
+  {
+   "fieldname": "accrual_amount",
+   "fieldtype": "Float",
+   "label": "Accrual Amount (days)",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "opening_balance",
+   "fieldtype": "Float",
+   "label": "Opening Balance (days)"
+  }
+ ]
+}

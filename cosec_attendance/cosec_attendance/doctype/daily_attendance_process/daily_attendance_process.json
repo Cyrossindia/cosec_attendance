@@ -1,0 +1,105 @@
+{
+ "doctype": "DocType",
+ "name": "Daily Attendance Process",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "process_date",
+   "fieldtype": "Date",
+   "label": "Process Date",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "enterprise_group",
+   "fieldtype": "Link",
+   "label": "Limit To Enterprise Group (optional)",
+   "options": "Enterprise Group"
+  },
+  {
+   "fieldname": "column_break_dap",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "default": "Queued",
+   "in_list_view": 1,
+   "read_only": 1,
+   "options": "Queued\nRunning\nCompleted\nCompleted With Errors\nFailed"
+  },
+  {
+   "fieldname": "employees_processed",
+   "fieldtype": "Int",
+   "label": "Employees Processed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_dap_time",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Datetime",
+   "label": "Started On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "completed_on",
+   "fieldtype": "Datetime",
+   "label": "Completed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_dap_errors",
+   "fieldtype": "Section Break",
+   "label": "Errors",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "errors",
+   "fieldtype": "Long Text",
+   "label": "Errors",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "submit": 0,
+   "cancel": 0,
+   "amend": 0
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "submit": 0,
+   "cancel": 0
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "hash",
+ "title_field": "process_date"
+}

@@ -148,6 +148,13 @@
    "options": "Enterprise Group"
   },
   {
+   "fieldname": "leave_group",
+   "fieldtype": "Link",
+   "label": "Leave Group",
+   "options": "Leave Group",
+   "description": "Leave blank to fall back to whichever Leave Group is marked Is Default."
+  },
+  {
    "fieldname": "section_break_policies",
    "fieldtype": "Section Break",
    "label": "Policy Assignment",

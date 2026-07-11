@@ -1,0 +1,102 @@
+{
+ "doctype": "DocType",
+ "name": "Leave Type",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "leave_type_name",
+   "fieldtype": "Data",
+   "label": "Leave Type Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Select",
+   "label": "Category",
+   "reqd": 1,
+   "in_list_view": 1,
+   "options": "Paid\nLay Off\nUnpaid\nRestricted Holiday\nC-OFF\nHourly Paid\nHourly Unpaid"
+  },
+  {
+   "fieldname": "column_break_lt",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "requires_balance_check",
+   "fieldtype": "Check",
+   "label": "Requires Sufficient Balance to Apply",
+   "default": "1"
+  },
+  {
+   "fieldname": "is_carry_forward",
+   "fieldtype": "Check",
+   "label": "Carry Forward Unused Balance",
+   "default": "0"
+  },
+  {
+   "fieldname": "max_balance",
+   "fieldtype": "Float",
+   "label": "Maximum Balance (0 = unlimited)"
+  },
+  {
+   "fieldname": "section_break_notice",
+   "fieldtype": "Section Break",
+   "label": "Application Rules",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "club_cover_notice_days",
+   "fieldtype": "Int",
+   "label": "Minimum Notice Days Required"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled",
+   "default": "0"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "submit": 0,
+   "cancel": 0,
+   "amend": 0
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1,
+   "submit": 0,
+   "cancel": 0
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "submit": 0,
+   "report": 1
+  }
+ ],
+ "autoname": "field:leave_type_name",
+ "title_field": "leave_type_name"
+}
