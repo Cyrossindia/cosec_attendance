@@ -1,0 +1,106 @@
+{
+ "doctype": "DocType",
+ "name": "COSEC Config Queue",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "device",
+   "fieldtype": "Link",
+   "label": "Device",
+   "options": "COSEC Device",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "config_id",
+   "fieldtype": "Select",
+   "label": "Configuration",
+   "reqd": 1,
+   "in_list_view": 1,
+   "options": "1 - Date & Time\n2 - Device Basic Config\n3 - Function Key Config\n4 - Enrollment Options\n5 - Reader Parameters\n6 - Finger Reader Parameters\n7 - Palm Reader Parameters\n8 - Door Features\n9 - System Timers\n10 - User Configuration\n11 - FTP Server\n12 - Face Parameters (ARGO FACE only)"
+  },
+  {
+   "fieldname": "column_break_cfq",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "default": "Pending",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Pending\nSent\nDone\nFailed"
+  },
+  {
+   "fieldname": "queued_on",
+   "fieldtype": "Datetime",
+   "label": "Queued On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sent_on",
+   "fieldtype": "Datetime",
+   "label": "Sent On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_cfparams",
+   "fieldtype": "Section Break",
+   "label": "Parameters"
+  },
+  {
+   "fieldname": "parameters",
+   "fieldtype": "Code",
+   "label": "Config Parameters (JSON)",
+   "options": "JSON",
+   "description": "For User Configuration (config-id 10): {\"ref-user-id\": \"00000123\", \"user-id\": \"EMP001\"}."
+  },
+  {
+   "fieldname": "section_break_cfresponse",
+   "fieldtype": "Section Break",
+   "label": "Device Response",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "response_status",
+   "fieldtype": "Data",
+   "label": "Response Status (0/1)",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "hash",
+ "title_field": "device"
+}

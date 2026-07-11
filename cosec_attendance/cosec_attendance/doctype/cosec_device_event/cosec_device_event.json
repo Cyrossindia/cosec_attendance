@@ -1,0 +1,151 @@
+{
+ "doctype": "DocType",
+ "name": "COSEC Device Event",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "device",
+   "fieldtype": "Link",
+   "label": "Device",
+   "options": "COSEC Device",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "seq_no",
+   "fieldtype": "Data",
+   "label": "Sequence No",
+   "in_list_view": 1,
+   "description": "Used to de-duplicate if the device re-sends an event."
+  },
+  {
+   "fieldname": "evt_id",
+   "fieldtype": "Select",
+   "label": "Event Type",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "101 - User Allowed (Access)\n111 - Visitor Allowed\n151 - User Denied - Invalid User\n157 - User Denied - Disabled\n201 - Door Status Changed\n405 - Enrollment\n409 - Credentials Deleted\n451 - Configuration Change\nOther"
+  },
+  {
+   "fieldname": "column_break_ev",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "event_datetime",
+   "fieldtype": "Datetime",
+   "label": "Event Date/Time",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "options": "COSEC Employee",
+   "in_standard_filter": 1,
+   "description": "Resolved from field-1 (Reference ID) or field-5 (User ID string), if a matching COSEC Employee is found."
+  },
+  {
+   "fieldname": "section_break_tna",
+   "fieldtype": "Section Break",
+   "label": "Time & Attendance Interpretation",
+   "depends_on": "eval:doc.evt_id=='101 - User Allowed (Access)'"
+  },
+  {
+   "fieldname": "log_type",
+   "fieldtype": "Select",
+   "label": "Log Type",
+   "in_list_view": 1,
+   "options": "\nIN\nOUT"
+  },
+  {
+   "fieldname": "special_function_code",
+   "fieldtype": "Select",
+   "label": "Special Function Code",
+   "options": "\n1 - Official Work IN\n2 - Official Work OUT\n5 - Regular IN\n6 - Regular OUT\n7 - Break End\n8 - Break Start"
+  },
+  {
+   "fieldname": "column_break_tna",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "consumed_by_daily_process",
+   "fieldtype": "Check",
+   "label": "Consumed by Daily Attendance Process",
+   "default": "0",
+   "read_only": 1,
+   "description": "Set by the Phase 4 Daily Attendance Process job once this punch has been folded into an Attendance Record."
+  },
+  {
+   "fieldname": "section_break_raw",
+   "fieldtype": "Section Break",
+   "label": "Raw Fields",
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:1"
+  },
+  {
+   "fieldname": "field_1",
+   "fieldtype": "Data",
+   "label": "field-1 (Reference ID)"
+  },
+  {
+   "fieldname": "field_2",
+   "fieldtype": "Data",
+   "label": "field-2 (Special Function Code)"
+  },
+  {
+   "fieldname": "column_break_raw",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "field_3",
+   "fieldtype": "Data",
+   "label": "field-3 (Credential Type Bitmask)"
+  },
+  {
+   "fieldname": "field_4",
+   "fieldtype": "Data",
+   "label": "field-4 (Entry/Exit Indicator)"
+  },
+  {
+   "fieldname": "field_5",
+   "fieldtype": "Data",
+   "label": "field-5 (User ID String)"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "hash",
+ "title_field": "device"
+}

@@ -1,0 +1,113 @@
+{
+ "doctype": "DocType",
+ "name": "COSEC Command Queue",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "device",
+   "fieldtype": "Link",
+   "label": "Device",
+   "options": "COSEC Device",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "cmd_id",
+   "fieldtype": "Select",
+   "label": "Command",
+   "reqd": 1,
+   "in_list_view": 1,
+   "options": "1 - Enroll Credential\n2 - Delete Credential\n3 - Get Credential\n4 - Set Credential\n5 - Delete All Credentials\n6 - Get Credential Count\n7 - Delete User\n8 - Get User Photo\n9 - Set User Photo\n10 - Clear Alarm\n11 - Acknowledge Alarm\n12 - Lock Door\n13 - Unlock Door\n14 - Normalize Door\n15 - Open Door\n16 - Get Current Event Seq No\n17 - Default Device\n18 - Reboot Device\n19 - Activate Aux Relay\n20 - Deactivate Aux Relay\n21 - Firmware Upgrade\n22 - Get User Count"
+  },
+  {
+   "fieldname": "column_break_cq",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "default": "Pending",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Pending\nSent\nDone\nFailed"
+  },
+  {
+   "fieldname": "queued_on",
+   "fieldtype": "Datetime",
+   "label": "Queued On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sent_on",
+   "fieldtype": "Datetime",
+   "label": "Sent On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_params",
+   "fieldtype": "Section Break",
+   "label": "Parameters"
+  },
+  {
+   "fieldname": "parameters",
+   "fieldtype": "Code",
+   "label": "Command Parameters (JSON)",
+   "options": "JSON",
+   "description": "e.g. {\"cred-type\": 3, \"user-id\": \"EMP001\", \"finger-no\": 1} for Enroll Credential."
+  },
+  {
+   "fieldname": "section_break_response",
+   "fieldtype": "Section Break",
+   "label": "Device Response",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "response_status",
+   "fieldtype": "Data",
+   "label": "Response Status (0/1)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "response_parameters",
+   "fieldtype": "Code",
+   "label": "Response Parameters (JSON)",
+   "options": "JSON",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "hash",
+ "title_field": "device"
+}
