@@ -8,17 +8,28 @@ below are guest-whitelisted (devices do not authenticate with Frappe session
 cookies) and return raw text or XML — never JSON — since device firmware
 parses `key=value key2=value2` pairs (or XML for ARGO FACE) rather than JSON.
 
-Device configuration: point the device's "Server URL" at your site, and set
-its "Directory" field to:
+Device configuration — the "trailing period" Directory-field trick described
+in earlier revisions of this docstring (pointing "Directory" at
+`api/method/cosec_attendance.api.push_api.` and letting the device append its
+own endpoint name) did NOT work on the real ARGO FACE unit this app was
+tested against. That device required the FULL path typed in manually, e.g.:
 
-    api/method/cosec_attendance.api.push_api.
+    api/method/cosec_attendance.api.push_api.login
 
-(note the trailing period, no trailing slash). The device appends its fixed
-endpoint name (login, poll, getcmd, updatecmd, getconfig, updateconfig,
-setevent) to that directory, which — because Frappe's /api/method/<path>
-takes everything after /api/method/ as one dotted method path — resolves
-directly to e.g. cosec_attendance.api.push_api.login. No custom URL rewriting
-needed.
+with the endpoint name included, not auto-appended. Whether this device's
+"Third Party Server" screen supports separate URLs per endpoint (login vs
+poll vs getcmd vs getconfig vs setevent) under some other, not-yet-explored
+menu is still an open question. Observed behavior so far: the device only
+ever calls `login` on a repeating interval — it has not been observed
+calling `poll` at all, which means it never learns cmd-avlbl/cnfg-avlbl the
+normal way. As a mitigation, `login()` below also reports cmd-avlbl/
+cnfg-avlbl (mirroring what `poll()` reports), on the chance this device
+treats every heartbeat hit the same way regardless of which URL it's
+configured to call. Confirm by watching whether COSEC Command/Config Queue
+rows move from "Pending" to "Sent" after this change deploys; if they still
+never move, this device is not acting on those fields from `login` either,
+and the real fix is a deeper investigation into what single URL/response
+shape this device actually expects.
 """
 import json
 
@@ -94,11 +105,19 @@ def login():
 
 	device = _get_or_create_device(serial_no, device_type)
 
+	# Mirrors poll()'s availability check — see module docstring for why:
+	# this device model appears to only ever call login(), never poll(),
+	# so this is the only chance to signal pending work to it.
+	cmd_pending = frappe.db.exists("COSEC Command Queue", {"device": serial_no, "status": "Pending"})
+	cnfg_pending = frappe.db.exists("COSEC Config Queue", {"device": serial_no, "status": "Pending"})
+
 	return _respond(
 		{
 			"poll-interval": device.poll_interval or 5,
 			"poll-duration": device.poll_duration or 15,
 			"poll-count": device.poll_count or 3,
+			"cmd-avlbl": 1 if cmd_pending else 0,
+			"cnfg-avlbl": 1 if cnfg_pending else 0,
 			"status": 1,
 			"format": 1 if _uses_xml(device) else 0,
 		},
