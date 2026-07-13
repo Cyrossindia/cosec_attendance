@@ -179,13 +179,51 @@ def updatecmd():
 		row.response_parameters = json.dumps(extra)
 		row.save(ignore_permissions=True)
 
-		# Get Credential (cmd-id 3) responses carry template data — capture it.
-		if cmd_id == "3" and status == "1" and extra:
+		# Enroll (1) and Get Credential (3) responses carry template data —
+		# capture it. Delete (2) and Delete All (5) responses mark existing
+		# credential records as Deleted instead.
+		if cmd_id in ("1", "3") and status == "1" and extra:
 			_store_credential_from_response(row, extra)
+		elif cmd_id in ("2", "5") and status == "1":
+			_mark_credentials_deleted(row)
 
 	cmd_pending = frappe.db.exists("COSEC Command Queue", {"device": serial_no, "status": "Pending"})
 	frappe.db.commit()
+
+	from cosec_attendance.device_provisioning import sync_status_from_queue_updates
+	sync_status_from_queue_updates()
+
 	return _respond({"cmd-avlbl": 1 if cmd_pending else 0, "status": 1}, use_xml=False)
+
+
+def _label_cred_type(raw_cred_type) -> str:
+	"""COSEC Credential.cred_type is a Select field storing full labels like
+	'3 - Fingerprint', but commands/responses carry just the raw number.
+	Map one to the other so the field actually validates."""
+	options = frappe.get_meta("COSEC Credential").get_field("cred_type").options.split("\n")
+	raw = str(raw_cred_type)
+	matching = [o for o in options if o.startswith(f"{raw} -")]
+	return matching[0] if matching else options[0]
+
+
+def _mark_credentials_deleted(command_row):
+	"""Handle Delete Credential (cmd-id 2) and Delete All Credentials (cmd-id 5)
+	responses by marking the matching local COSEC Credential record(s) Deleted."""
+	params = json.loads(command_row.parameters) if command_row.parameters else {}
+	user_id = params.get("user-id")
+	cred_type = params.get("cred-type")
+
+	filters = {"enrolled_on_device": command_row.device, "status": "Active"}
+	if user_id:
+		employee = frappe.db.get_value("COSEC Employee", {"cosec_user_id": user_id}, "name")
+		if not employee:
+			return
+		filters["employee"] = employee
+	if cred_type:
+		filters["cred_type"] = _label_cred_type(cred_type)
+
+	for cred_name in frappe.get_all("COSEC Credential", filters=filters, pluck="name"):
+		frappe.db.set_value("COSEC Credential", cred_name, "status", "Deleted")
 
 
 def _store_credential_from_response(command_row, extra: dict):
@@ -197,9 +235,24 @@ def _store_credential_from_response(command_row, extra: dict):
 	if not employee:
 		return
 	template = extra.get("data-1") or ""
+	cred_type_label = _label_cred_type(params.get("cred-type", 3))
+	# On a fresh Enroll, replace any existing Active credential of the same
+	# type/index for this employee on this device rather than accumulating
+	# duplicates (e.g. re-enrolling the same finger).
+	existing = frappe.get_all(
+		"COSEC Credential",
+		filters={
+			"employee": employee, "enrolled_on_device": command_row.device,
+			"cred_type": cred_type_label, "status": "Active",
+		},
+		pluck="name",
+	)
+	for name in existing:
+		frappe.db.set_value("COSEC Credential", name, "status", "Deleted")
+
 	cred = frappe.new_doc("COSEC Credential")
 	cred.employee = employee
-	cred.cred_type = params.get("cred-type", "3 - Fingerprint")
+	cred.cred_type = cred_type_label
 	cred.cred_index = params.get("finger-no", 1)
 	cred.enrolled_on_device = command_row.device
 	cred.template_data = template
@@ -255,6 +308,10 @@ def updateconfig():
 
 	cnfg_pending = frappe.db.exists("COSEC Config Queue", {"device": serial_no, "status": "Pending"})
 	frappe.db.commit()
+
+	from cosec_attendance.device_provisioning import sync_status_from_queue_updates
+	sync_status_from_queue_updates()
+
 	return _respond({"cnfg-avlbl": 1 if cnfg_pending else 0, "status": 1}, use_xml=False)
 
 

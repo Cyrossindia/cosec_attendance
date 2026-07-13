@@ -1,0 +1,121 @@
+{
+ "doctype": "DocType",
+ "name": "COSEC Employee Device Access",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "autoname": "hash",
+ "title_field": "employee",
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "options": "COSEC Employee",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "device",
+   "fieldtype": "Link",
+   "label": "Device",
+   "options": "COSEC Device",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_eda",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cred_type",
+   "fieldtype": "Select",
+   "label": "Credential Type",
+   "default": "3 - Fingerprint",
+   "in_list_view": 1,
+   "options": "1 - Read-Only Card\n2 - Smart Card\n3 - Fingerprint\n4 - Palm\n6 - Face"
+  },
+  {
+   "fieldname": "finger_no",
+   "fieldtype": "Int",
+   "label": "Finger/Palm/Face Index",
+   "default": 1,
+   "description": "Which finger/palm/face slot (1-10 for finger/palm, 1-30 for face). Default 1 for a single credential."
+  },
+  {
+   "fieldname": "section_break_eda_status",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "default": "Not Enrolled",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1,
+   "options": "Not Enrolled\nUser Push Queued\nUser Pushed\nEnroll Queued\nEnrolled\nDelete Queued"
+  },
+  {
+   "fieldname": "column_break_eda2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ref_user_id",
+   "fieldtype": "Data",
+   "label": "Ref User ID on This Device (8-digit)",
+   "description": "Auto-generated on first 'Push User to Device' if left blank. Must be unique per device."
+  },
+  {
+   "fieldname": "section_break_eda_links",
+   "fieldtype": "Section Break",
+   "label": "Related Queue Entries",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "last_config_queue",
+   "fieldtype": "Link",
+   "label": "Last Config Queue Entry",
+   "options": "COSEC Config Queue",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_command_queue",
+   "fieldtype": "Link",
+   "label": "Last Command Queue Entry",
+   "options": "COSEC Command Queue",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "COSEC Attendance User",
+   "read": 1,
+   "report": 1
+  }
+ ]
+}

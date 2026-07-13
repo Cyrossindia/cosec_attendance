@@ -13,8 +13,15 @@ fixtures = [
 	{"doctype": "Role", "filters": [["name", "in", ["COSEC Attendance Manager", "COSEC Attendance User"]]]}
 ]
 
-# Additional doc_events, scheduler_events, and the Device Push API
-# website_route_rules will be added in Phase 3 once those endpoints exist.
+# Additional doc_events and the Device Push API website_route_rules are not
+# needed — see api/push_api.py's module docstring for the Directory-field
+# trick that makes /api/method/... work without custom URL rewriting.
 
-# doc_events, scheduler_events, and the Device Push API website_route_rules
-# will be added in Phase 3 once the API endpoints exist.
+scheduler_events = {
+	"cron": {
+		# Every 5 minutes: flip any COSEC Device from Online to Offline if it
+		# hasn't logged in/polled within its own poll-interval * poll-count
+		# window (with a safety buffer). See device_monitor.py for details.
+		"*/5 * * * *": ["cosec_attendance.device_monitor.mark_stale_devices_offline"],
+	}
+}
