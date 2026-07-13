@@ -6,6 +6,7 @@ from frappe.model.document import Document
 
 
 class MonthlyAttendanceProcess(Document):
+	@frappe.whitelist()
 	def run(self):
 		from cosec_attendance.attendance_engine import run_monthly_process
 

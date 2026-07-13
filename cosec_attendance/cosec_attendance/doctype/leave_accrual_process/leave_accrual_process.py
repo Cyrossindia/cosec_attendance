@@ -6,6 +6,7 @@ from frappe.model.document import Document
 
 
 class LeaveAccrualProcess(Document):
+	@frappe.whitelist()
 	def run(self):
 		from cosec_attendance.leave_engine import run_accrual_process
 
