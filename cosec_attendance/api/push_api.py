@@ -63,12 +63,24 @@ def _log_call(endpoint: str):
 
 
 def _text(body: str) -> Response:
-	return Response(body, mimetype="text/plain")
+	# The official manual's own sample response shows Content-Type: text/html
+	# for this key=value text body (server: GoAhead-http) -- NOT text/plain.
+	# If a device's firmware strictly checks Content-Type before treating a
+	# response as valid, sending the "wrong" type here could cause it to
+	# silently discard our response and just keep retrying login, which
+	# matches exactly what was observed (148 real requests, all login, never
+	# progressing to poll).
+	return Response(body, mimetype="text/html")
 
 
 def _xml(pairs: dict) -> Response:
 	inner = "".join(f"<{k}>{v}</{k}>" for k, v in pairs.items())
-	return Response(f"<api>{inner}</api>", mimetype="application/xml")
+	# Applying the same Content-Type finding as _text() above: the manual's
+	# sample used text/html even for a non-XML text body. Since our actual
+	# test device is in XML mode, this is the more directly relevant half
+	# of that fix -- using application/xml here was a reasonable guess but
+	# is unconfirmed against the manual for XML specifically.
+	return Response(f"<api>{inner}</api>", mimetype="text/html")
 
 
 def _respond(pairs: dict, use_xml: bool) -> Response:
