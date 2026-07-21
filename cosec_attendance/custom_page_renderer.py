@@ -28,13 +28,18 @@ etc. itself, matching the ENDPOINT_PATHS map below.
 from frappe.website.page_renderers.base_renderer import BaseRenderer
 
 ENDPOINT_PATHS = {
-	# Confirmed via COSEC API Call Log across 148 real device requests: this
-	# specific ARGO FACE only EVER calls "login" — never poll/getcmd/
-	# getconfig separately. So the login path is mapped to dispatch(),
-	# which collapses all of those into one combined response and delivers
-	# any pending command/config payload directly inline, since there's no
-	# real evidence this device will ever make a follow-up call to fetch it.
-	"cosec-push/login": "dispatch",
+	# REVERTED from dispatch() back to plain login(): the device may have
+	# been rejecting our combined response because it includes extra
+	# fields (cmd-avlbl, cnfg-avlbl, config payload) beyond the 5 fields a
+	# real login response is supposed to contain (poll-interval,
+	# poll-duration, poll-count, status, format). If its parser does strict
+	# validation, extra fields could cause it to treat every response as
+	# invalid and simply keep retrying login -- exactly matching what
+	# we've observed. Testing whether a clean, spec-exact login response
+	# lets the device finally advance to Poll on its own, now that
+	# poll/getcmd/getconfig/updatecmd/updateconfig/setevent are all
+	# correctly routed via this same page_renderer mechanism.
+	"cosec-push/login": "login",
 	"cosec-push/poll": "poll",
 	"cosec-push/getcmd": "getcmd",
 	"cosec-push/updatecmd": "updatecmd",

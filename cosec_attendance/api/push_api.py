@@ -141,9 +141,12 @@ def login():
 
 	device = _get_or_create_device(serial_no, device_type)
 
-	cmd_pending = frappe.db.exists("COSEC Command Queue", {"device": serial_no, "status": "Pending"})
-	cnfg_pending = frappe.db.exists("COSEC Config Queue", {"device": serial_no, "status": "Pending"})
-
+	# Kept to a clean, spec-exact 5 fields only (poll-interval, poll-duration,
+	# poll-count, status, format) -- previously included cmd-avlbl/cnfg-avlbl
+	# experimentally, but if the device's parser does strict validation,
+	# unexpected extra fields could cause it to treat every response as
+	# invalid and simply keep retrying login instead of ever advancing to
+	# Poll. Testing whether removing them lets it progress normally.
 	return _respond(
 		{
 			"poll-interval": device.poll_interval or 5,
@@ -151,13 +154,6 @@ def login():
 			"poll-count": device.poll_count or 3,
 			"status": 1,
 			"format": 1 if _uses_xml(device) else 0,
-			# EXPERIMENTAL: this device appears to only ever call login(), never
-			# poll()/getcmd(). Added here on the chance its firmware checks for
-			# these fields in ANY response and follows up with getcmd/getconfig
-			# if set. Confirmed evidence still needed — see push_api.py's
-			# module docstring and the project handoff doc for context.
-			"cmd-avlbl": 1 if cmd_pending else 0,
-			"cnfg-avlbl": 1 if cnfg_pending else 0,
 		},
 		use_xml=_uses_xml(device),
 	)
@@ -528,6 +524,10 @@ def dispatch():
 		params = json.loads(row.parameters) if row.parameters else {}
 		payload["config-id"] = row.config_id.split(" - ")[0]
 		payload.update(params)
+
+	if cmd_row_name or cnfg_row_name:
+		from cosec_attendance.device_provisioning import sync_status_from_queue_updates
+		sync_status_from_queue_updates()
 
 	frappe.db.commit()
 	return _respond(payload, use_xml=_uses_xml(device))
