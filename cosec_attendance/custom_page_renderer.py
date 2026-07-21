@@ -28,7 +28,13 @@ etc. itself, matching the ENDPOINT_PATHS map below.
 from frappe.website.page_renderers.base_renderer import BaseRenderer
 
 ENDPOINT_PATHS = {
-	"cosec-push/login": "login",
+	# Confirmed via COSEC API Call Log across 148 real device requests: this
+	# specific ARGO FACE only EVER calls "login" — never poll/getcmd/
+	# getconfig separately. So the login path is mapped to dispatch(),
+	# which collapses all of those into one combined response and delivers
+	# any pending command/config payload directly inline, since there's no
+	# real evidence this device will ever make a follow-up call to fetch it.
+	"cosec-push/login": "dispatch",
 	"cosec-push/poll": "poll",
 	"cosec-push/getcmd": "getcmd",
 	"cosec-push/updatecmd": "updatecmd",
