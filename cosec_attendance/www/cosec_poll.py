@@ -5,6 +5,15 @@ Website-route version of the poll endpoint, for devices that build URLs
 as real slash-separated paths (<directory>/poll) rather than calling
 /api/method/cosec_attendance.api.push_api.poll directly. See hooks.py's
 website_route_rules for how this gets aliased to /cosec-push/poll.
+
+IMPORTANT: get_context() must return a plain dict, NOT the werkzeug
+Response object our push_api handlers build — Frappe's page-rendering
+pipeline treats get_context()'s return value as template context and
+tries to use it as a mapping, which crashes (500) if given a Response
+object directly. Instead we push the raw bytes through
+frappe.local.response using type="binary" (confirmed against Frappe's
+actual source for as_binary() in frappe/utils/response.py), which returns
+them completely raw without any Jinja rendering.
 """
 import frappe
 
@@ -15,8 +24,7 @@ no_cache = 1
 
 def get_context(context):
 	response = _poll_handler()
-	try:
-		frappe.local.response["type"] = "text"
-	except Exception:
-		pass
-	return response
+	frappe.local.response["type"] = "binary"
+	frappe.local.response["filename"] = "poll"
+	frappe.local.response["filecontent"] = response.get_data()
+	return {}
