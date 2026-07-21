@@ -3,16 +3,20 @@
 """
 Website-route version of the updateconfig endpoint, for devices that build URLs
 as real slash-separated paths (<directory>/updateconfig) rather than calling
-/api/method/cosec_attendance.api.push_api.updateconfig directly. See
-_cosec_bridge.py and hooks.py's website_route_rules for context.
+/api/method/cosec_attendance.api.push_api.updateconfig directly. See hooks.py's
+website_route_rules for how this gets aliased to /cosec-push/updateconfig.
 """
 import frappe
 
 from cosec_attendance.api.push_api import updateconfig as _updateconfig_handler
-from cosec_attendance.cosec_attendance.www._cosec_bridge import serve
 
 no_cache = 1
 
 
-def get_context(context):  # route: cosec-push/updateconfig (via website_route_rules)
-	return serve(_updateconfig_handler)
+def get_context(context):
+	response = _updateconfig_handler()
+	try:
+		frappe.local.response["type"] = "text"
+	except Exception:
+		pass
+	return response

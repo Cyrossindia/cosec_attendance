@@ -3,16 +3,20 @@
 """
 Website-route version of the getconfig endpoint, for devices that build URLs
 as real slash-separated paths (<directory>/getconfig) rather than calling
-/api/method/cosec_attendance.api.push_api.getconfig directly. See
-_cosec_bridge.py and hooks.py's website_route_rules for context.
+/api/method/cosec_attendance.api.push_api.getconfig directly. See hooks.py's
+website_route_rules for how this gets aliased to /cosec-push/getconfig.
 """
 import frappe
 
 from cosec_attendance.api.push_api import getconfig as _getconfig_handler
-from cosec_attendance.cosec_attendance.www._cosec_bridge import serve
 
 no_cache = 1
 
 
-def get_context(context):  # route: cosec-push/getconfig (via website_route_rules)
-	return serve(_getconfig_handler)
+def get_context(context):
+	response = _getconfig_handler()
+	try:
+		frappe.local.response["type"] = "text"
+	except Exception:
+		pass
+	return response
