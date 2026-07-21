@@ -5,31 +5,36 @@ Matrix COSEC Devices Push API endpoints.
 
 COSEC devices are the HTTP client; this server only responds. All endpoints
 below are guest-whitelisted (devices do not authenticate with Frappe session
-cookies) and return raw text or XML — never JSON — since device firmware
-parses `key=value key2=value2` pairs (or XML for ARGO FACE) rather than JSON.
+cookies, though Basic Auth via a Frappe User's API Key/Secret also works
+transparently since it doesn't interfere with allow_guest) and return raw
+text or XML — never JSON — since device firmware parses
+`key=value key2=value2` pairs (or XML for ARGO FACE) rather than JSON.
 
-Device configuration — the "trailing period" Directory-field trick described
-in earlier revisions of this docstring (pointing "Directory" at
-`api/method/cosec_attendance.api.push_api.` and letting the device append its
-own endpoint name) did NOT work on the real ARGO FACE unit this app was
-tested against. That device required the FULL path typed in manually, e.g.:
+DEVICE CONFIGURATION — CORRECTED (confirmed against the official Matrix
+"COSEC Devices PUSH API User Guide"): devices build request URLs as
 
-    api/method/cosec_attendance.api.push_api.login
+    http://<ServerURL>:<Port>/<DirectoryName>/<APIName>?<args>
 
-with the endpoint name included, not auto-appended. Whether this device's
-"Third Party Server" screen supports separate URLs per endpoint (login vs
-poll vs getcmd vs getconfig vs setevent) under some other, not-yet-explored
-menu is still an open question. Observed behavior so far: the device only
-ever calls `login` on a repeating interval — it has not been observed
-calling `poll` at all, which means it never learns cmd-avlbl/cnfg-avlbl the
-normal way. As a mitigation, `login()` below also reports cmd-avlbl/
-cnfg-avlbl (mirroring what `poll()` reports), on the chance this device
-treats every heartbeat hit the same way regardless of which URL it's
-configured to call. Confirm by watching whether COSEC Command/Config Queue
-rows move from "Pending" to "Sent" after this change deploys; if they still
-never move, this device is not acting on those fields from `login` either,
-and the real fix is a deeper investigation into what single URL/response
-shape this device actually expects.
+— a genuine slash-separated path, where the device itself appends the
+literal APIName (login, poll, getcmd, updatecmd, getconfig, updateconfig,
+setevent) as a SEPARATE path segment. This is NOT compatible with Frappe's
+`/api/method/<dotted.path>` convention (no slashes allowed in that
+segment) — an earlier version of this docstring incorrectly suggested a
+"trailing period" trick assuming APIName got concatenated directly with no
+separator; that does not match actual device behavior and does not work.
+
+The correct device configuration is:
+    Directory Name: cosec-push
+(no leading/trailing slash). This works via the website_route_rules
+defined in hooks.py, which map real paths like /cosec-push/login to page
+controllers under www/ (cosec_login.py etc.) that call the SAME handler
+functions defined in this file — see www/_cosec_bridge.py for how that's
+wired up. The functions below remain directly callable at
+/api/method/cosec_attendance.api.push_api.<name> too, for any device or
+test script (like simulate_device.ps1) that calls that convention
+directly — both paths share the exact same logic, nothing is duplicated.
+
+needed.
 """
 import json
 
@@ -37,6 +42,24 @@ import frappe
 from werkzeug.wrappers import Response
 
 DEVICE_TYPE_ARGO_FACE = "8"
+
+
+def _log_call(endpoint: str):
+	"""Debug aid: record every raw incoming call so we can see exactly which
+	endpoints a real device actually hits and with what parameters, instead
+	of inferring it indirectly from symptoms like a stuck Config Queue."""
+	try:
+		args = dict(frappe.local.form_dict)
+		entry = frappe.new_doc("COSEC API Call Log")
+		entry.endpoint = endpoint
+		entry.serial_no = args.get("serial-no")
+		entry.called_at = frappe.utils.now()
+		entry.raw_params = frappe.as_json(args)
+		entry.insert(ignore_permissions=True)
+		frappe.db.commit()
+	except Exception:
+		# Never let logging failures break the actual device response.
+		pass
 
 
 def _text(body: str) -> Response:
@@ -99,15 +122,13 @@ def _resolve_employee(field_1: str | None, field_5: str | None):
 # ---------------------------------------------------------------------------
 @frappe.whitelist(allow_guest=True)
 def login():
+	_log_call("login")
 	args = frappe.local.form_dict
 	serial_no = args.get("serial-no")
 	device_type = args.get("device-type")
 
 	device = _get_or_create_device(serial_no, device_type)
 
-	# Mirrors poll()'s availability check — see module docstring for why:
-	# this device model appears to only ever call login(), never poll(),
-	# so this is the only chance to signal pending work to it.
 	cmd_pending = frappe.db.exists("COSEC Command Queue", {"device": serial_no, "status": "Pending"})
 	cnfg_pending = frappe.db.exists("COSEC Config Queue", {"device": serial_no, "status": "Pending"})
 
@@ -116,10 +137,15 @@ def login():
 			"poll-interval": device.poll_interval or 5,
 			"poll-duration": device.poll_duration or 15,
 			"poll-count": device.poll_count or 3,
-			"cmd-avlbl": 1 if cmd_pending else 0,
-			"cnfg-avlbl": 1 if cnfg_pending else 0,
 			"status": 1,
 			"format": 1 if _uses_xml(device) else 0,
+			# EXPERIMENTAL: this device appears to only ever call login(), never
+			# poll()/getcmd(). Added here on the chance its firmware checks for
+			# these fields in ANY response and follows up with getcmd/getconfig
+			# if set. Confirmed evidence still needed — see push_api.py's
+			# module docstring and the project handoff doc for context.
+			"cmd-avlbl": 1 if cmd_pending else 0,
+			"cnfg-avlbl": 1 if cnfg_pending else 0,
 		},
 		use_xml=_uses_xml(device),
 	)
@@ -130,6 +156,7 @@ def login():
 # ---------------------------------------------------------------------------
 @frappe.whitelist(allow_guest=True)
 def poll():
+	_log_call("poll")
 	args = frappe.local.form_dict
 	serial_no = args.get("serial-no")
 
@@ -155,6 +182,7 @@ def poll():
 # ---------------------------------------------------------------------------
 @frappe.whitelist(allow_guest=True)
 def getcmd():
+	_log_call("getcmd")
 	args = frappe.local.form_dict
 	serial_no = args.get("serial-no")
 	device = frappe.get_doc("COSEC Device", serial_no) if frappe.db.exists("COSEC Device", serial_no) else None
@@ -179,6 +207,7 @@ def getcmd():
 
 @frappe.whitelist(allow_guest=True)
 def updatecmd():
+	_log_call("updatecmd")
 	args = frappe.local.form_dict
 	serial_no = args.get("serial-no")
 	cmd_id = args.get("cmd-id")
@@ -284,6 +313,7 @@ def _store_credential_from_response(command_row, extra: dict):
 # ---------------------------------------------------------------------------
 @frappe.whitelist(allow_guest=True)
 def getconfig():
+	_log_call("getconfig")
 	args = frappe.local.form_dict
 	serial_no = args.get("serial-no")
 	device = frappe.get_doc("COSEC Device", serial_no) if frappe.db.exists("COSEC Device", serial_no) else None
@@ -308,6 +338,7 @@ def getconfig():
 
 @frappe.whitelist(allow_guest=True)
 def updateconfig():
+	_log_call("updateconfig")
 	args = frappe.local.form_dict
 	serial_no = args.get("serial-no")
 	config_id = args.get("config-id")
@@ -360,6 +391,7 @@ SFC_LABELS = {
 
 @frappe.whitelist(allow_guest=True)
 def setevent():
+	_log_call("setevent")
 	args = frappe.local.form_dict
 	serial_no = args.get("serial-no")
 	seq_no = args.get("seq-no")
@@ -405,3 +437,85 @@ def setevent():
 	frappe.db.commit()
 
 	return _text("status=1")
+
+
+# ---------------------------------------------------------------------------
+# 8. Unified dispatch — for devices whose "Third Party Server" screen only
+#    supports ONE fixed URL for everything (confirmed via COSEC API Call Log:
+#    the device only ever calls whatever single path is typed into its
+#    Directory Name field — it does not vary the path per action, and there
+#    is no evidence it follows up on a separate call after seeing
+#    cmd-avlbl/cnfg-avlbl in a response).
+#
+# Per the spec, login/poll/getcmd/getconfig requests are IDENTICAL in shape
+# (just device-type + serial-no) — there is nothing in the request itself
+# that could tell them apart. So for a single-URL device, we collapse all
+# four into ONE combined response every time: poll settings, availability
+# flags, AND the actual pending command/config payload inline, in the one
+# call this device is capable of making.
+#
+# The three genuinely distinguishable "device reporting back" shapes
+# (updatecmd has cmd-id+status; updateconfig has config-id+status; setevent
+# has seq-no+evt_id) are detected and routed to the existing, unmodified
+# handlers — so this endpoint is purely additive and doesn't change
+# behavior for any device that DOES call the separate endpoints correctly.
+#
+# Point a single-URL device's Directory Name at:
+#   api/method/cosec_attendance.api.push_api.dispatch
+# ---------------------------------------------------------------------------
+@frappe.whitelist(allow_guest=True)
+def dispatch():
+	_log_call("dispatch")
+	args = frappe.local.form_dict
+
+	if "evt_id" in args or "evt-id" in args:
+		return setevent()
+	if "cmd-id" in args and "status" in args:
+		return updatecmd()
+	if "config-id" in args and "status" in args:
+		return updateconfig()
+
+	# Otherwise: combined login + poll + getcmd + getconfig
+	serial_no = args.get("serial-no")
+	device_type = args.get("device-type", "0")
+	device = _get_or_create_device(serial_no, device_type)
+
+	payload = {
+		"poll-interval": device.poll_interval or 5,
+		"poll-duration": device.poll_duration or 15,
+		"poll-count": device.poll_count or 3,
+		"status": 1,
+		"format": 1 if _uses_xml(device) else 0,
+	}
+
+	cmd_row_name = frappe.db.get_value(
+		"COSEC Command Queue", {"device": serial_no, "status": "Pending"}, "name", order_by="queued_on asc"
+	)
+	cnfg_row_name = frappe.db.get_value(
+		"COSEC Config Queue", {"device": serial_no, "status": "Pending"}, "name", order_by="queued_on asc"
+	)
+	payload["cmd-avlbl"] = 1 if cmd_row_name else 0
+	payload["cnfg-avlbl"] = 1 if cnfg_row_name else 0
+
+	# Commands take priority per spec (SKILL.md: "if both available, device
+	# does Get Command first") — include the actual payload inline since
+	# this device never calls getcmd/getconfig as separate follow-ups.
+	if cmd_row_name:
+		row = frappe.get_doc("COSEC Command Queue", cmd_row_name)
+		row.status = "Sent"
+		row.sent_on = frappe.utils.now()
+		row.save(ignore_permissions=True)
+		params = json.loads(row.parameters) if row.parameters else {}
+		payload["cmd-id"] = row.cmd_id.split(" - ")[0]
+		payload.update(params)
+	elif cnfg_row_name:
+		row = frappe.get_doc("COSEC Config Queue", cnfg_row_name)
+		row.status = "Sent"
+		row.sent_on = frappe.utils.now()
+		row.save(ignore_permissions=True)
+		params = json.loads(row.parameters) if row.parameters else {}
+		payload["config-id"] = row.config_id.split(" - ")[0]
+		payload.update(params)
+
+	frappe.db.commit()
+	return _respond(payload, use_xml=_uses_xml(device))
