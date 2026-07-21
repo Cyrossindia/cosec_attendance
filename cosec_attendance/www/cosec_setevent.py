@@ -6,14 +6,12 @@ as real slash-separated paths (<directory>/setevent) rather than calling
 /api/method/cosec_attendance.api.push_api.setevent directly. See hooks.py's
 website_route_rules for how this gets aliased to /cosec-push/setevent.
 
-IMPORTANT: get_context() must return a plain dict, NOT the werkzeug
-Response object our push_api handlers build — Frappe's page-rendering
-pipeline treats get_context()'s return value as template context and
-tries to use it as a mapping, which crashes (500) if given a Response
-object directly. Instead we push the raw bytes through
-frappe.local.response using type="binary" (confirmed against Frappe's
-actual source for as_binary() in frappe/utils/response.py), which returns
-them completely raw without any Jinja rendering.
+Uses a .txt template (cosec_setevent.txt, containing just "{{ body }}")
+rather than .html: Frappe's page renderer wraps .html templates in its
+own base HTML/bootstrap shell regardless of what get_context() sets on
+frappe.local.response (confirmed by testing — that override is ignored
+for the templated-page path). A .txt template follows the same pattern
+Frappe itself uses for robots.txt, and should render without that wrapper.
 """
 import frappe
 
@@ -24,7 +22,5 @@ no_cache = 1
 
 def get_context(context):
 	response = _setevent_handler()
-	frappe.local.response["type"] = "binary"
-	frappe.local.response["filename"] = "setevent"
-	frappe.local.response["filecontent"] = response.get_data()
-	return {}
+	context.body = response.get_data(as_text=True)
+	return context
