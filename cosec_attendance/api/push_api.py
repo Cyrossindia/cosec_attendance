@@ -75,12 +75,21 @@ def _text(body: str) -> Response:
 
 def _xml(pairs: dict) -> Response:
 	inner = "".join(f"<{k}>{v}</{k}>" for k, v in pairs.items())
+	# Testing: added the XML declaration header, which was previously
+	# missing entirely. The device retries login every 30 seconds -- the
+	# manual's own documented "no response received" failure interval, not
+	# the 5-second poll-interval we're sending -- meaning it isn't
+	# recognizing our response as a successful login at all, despite
+	# correct HTTP 200 + content. A strict embedded XML parser may require
+	# this declaration to parse the document as valid XML in the first
+	# place.
+	body = f'<?xml version="1.0" encoding="UTF-8"?><api>{inner}</api>'
 	# Applying the same Content-Type finding as _text() above: the manual's
 	# sample used text/html even for a non-XML text body. Since our actual
 	# test device is in XML mode, this is the more directly relevant half
 	# of that fix -- using application/xml here was a reasonable guess but
 	# is unconfirmed against the manual for XML specifically.
-	return Response(f"<api>{inner}</api>", mimetype="text/html")
+	return Response(body, mimetype="text/html")
 
 
 def _respond(pairs: dict, use_xml: bool) -> Response:
@@ -141,9 +150,17 @@ def login():
 
 	device = _get_or_create_device(serial_no, device_type)
 
-	# Per the Login-Response Parameters table (poll-interval, poll-duration,
-	# poll-count, status, format) -- this is the confirmed-correct,
-	# authoritative response shape for Login, for both text and XML modes.
+	# CRITICAL, explicitly stated in the manual: "the expected response
+	# will be in text format for login" -- this applies to ALL devices,
+	# INCLUDING ARGO FACE. The format=1 VALUE inside this text response is
+	# what tells the device to use XML for future command/config/event
+	# responses -- it does NOT mean this login response itself should be
+	# XML. We had this backwards: _uses_xml(device) was making the actual
+	# response body XML for ARGO FACE, which the device's login parser
+	# (expecting only key=value text) likely couldn't parse at all --
+	# matching exactly the 30-second "no response received" retry pattern
+	# observed via COSEC API Call Log timing, rather than the 5-second
+	# poll-interval that would follow a recognized successful login.
 	return _respond(
 		{
 			"poll-interval": device.poll_interval or 5,
@@ -152,7 +169,7 @@ def login():
 			"status": 1,
 			"format": 1 if _uses_xml(device) else 0,
 		},
-		use_xml=_uses_xml(device),
+		use_xml=False,
 	)
 
 
