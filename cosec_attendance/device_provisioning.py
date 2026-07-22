@@ -25,26 +25,250 @@ def _next_ref_user_id():
 	frappe.throw("Could not generate a unique ref-user-id after 20 attempts.")
 
 
+def _queue_config(device_doc, config_id_label, params):
+	"""Shared helper: create a COSEC Config Queue row for the given device
+	with the given config-id label and parameters dict."""
+	config_row = frappe.new_doc("COSEC Config Queue")
+	config_row.device = device_doc.name
+	config_row.config_id = config_id_label
+	config_row.parameters = frappe.as_json(params)
+	config_row.insert(ignore_permissions=True)
+	frappe.db.commit()
+	return config_row.name
+
+
+def push_date_time_config(device_doc):
+	now = frappe.utils.now_datetime()
+	if device_doc.dt_sync_with_server:
+		params = {
+			"year": now.year, "month": now.month, "date": now.day,
+			"hour": now.hour, "minute": now.minute, "second": now.second,
+		}
+	else:
+		params = {}
+		for fieldname, key in (("dt_year", "year"), ("dt_month", "month"), ("dt_date", "date"),
+		                        ("dt_hour", "hour"), ("dt_minute", "minute"), ("dt_second", "second")):
+			val = device_doc.get(fieldname)
+			if val:
+				params[key] = val
+
+	def _select_num(fieldname):
+		val = device_doc.get(fieldname)
+		return val.split(" - ")[0] if val else None
+
+	for fieldname, key in (("dt_time_format", "time-format"),):
+		val = _select_num(fieldname)
+		if val is not None:
+			params[key] = val
+	if device_doc.dt_time_zone:
+		params["time-zone"] = device_doc.dt_time_zone
+	for fieldname, key in (("dt_update_mode", "update-mode"), ("dt_ntp_server_type", "ntp-server-type"), ("dt_ntp_server", "ntp-server")):
+		val = _select_num(fieldname)
+		if val is not None:
+			params[key] = val
+	if device_doc.dt_user_defined_ntp:
+		params["user-defined-ntp"] = device_doc.dt_user_defined_ntp[:40]
+
+	dst_val = _select_num("dt_dst_enable")
+	if dst_val is not None:
+		params["dst-enable"] = dst_val
+	if dst_val and dst_val != "0":
+		for fieldname, key in (("fwd_month", "fwd-month"), ("fwd_week", "fwd-week"), ("fwd_day", "fwd-day"),
+		                        ("rev_month", "rev-month"), ("rev_week", "rev-week"), ("rev_day", "rev-day")):
+			val = _select_num(fieldname)
+			if val is not None:
+				params[key] = val
+		for fieldname, key in (("fwd_date", "fwd-date"), ("fwd_time_hh", "fwd-time-hh"), ("fwd_time_mm", "fwd-time-mm"),
+		                        ("rev_date", "rev-date"), ("rev_time_hh", "rev-time-hh"), ("rev_time_mm", "rev-time-mm"),
+		                        ("dst_duration_hh", "duration-hh"), ("dst_duration_mm", "duration-mm")):
+			val = device_doc.get(fieldname)
+			if val:
+				params[key] = val
+
+	return _queue_config(device_doc, "1 - Date & Time", params)
+
+
+def push_device_basic_config(device_doc):
+	def _select_num(fieldname):
+		val = device_doc.get(fieldname)
+		return val.split(" - ")[0] if val else None
+
+	params = {}
+	if device_doc.device_name:
+		params["name"] = device_doc.device_name[:30]
+	app_val = _select_num("basic_app")
+	if app_val is not None:
+		params["app"] = app_val
+	if device_doc.basic_asc_code:
+		params["asc-code"] = device_doc.basic_asc_code
+	if device_doc.basic_max_fingers:
+		params["max-fingers"] = device_doc.basic_max_fingers
+	if device_doc.basic_max_palms:
+		params["max-palms"] = device_doc.basic_max_palms
+	if device_doc.basic_max_faces:
+		params["max-faces"] = device_doc.basic_max_faces
+	params["generate-invalid-user-events"] = 1 if device_doc.basic_generate_invalid_user_events else 0
+	params["generate-exit-switch-events"] = 1 if device_doc.basic_generate_exit_switch_events else 0
+	params["mifare-custom-key-enable"] = 1 if device_doc.basic_mifare_custom_key_enable else 0
+	if device_doc.basic_mifare_custom_key:
+		params["mifare-custom-key"] = device_doc.basic_mifare_custom_key
+	params["hid-iclass-custom-key-enable"] = 1 if device_doc.basic_hid_iclass_custom_key_enable else 0
+	if device_doc.basic_hid_iclass_custom_key:
+		params["hid-iclass-custom-key"] = device_doc.basic_hid_iclass_custom_key
+	params["card-custom-key-auto-update"] = 1 if device_doc.basic_card_custom_key_auto_update else 0
+	finger_format_val = _select_num("basic_finger_format")
+	if finger_format_val is not None:
+		params["finger-format"] = finger_format_val
+	params["manual-door-mode-selection"] = 1 if device_doc.basic_manual_door_mode_selection else 0
+	return _queue_config(device_doc, "2 - Device Basic Config", params)
+
+
+def push_function_key_config(device_doc):
+	params = {}
+	for fieldname, key in (("fkey_f1", "F1"), ("fkey_f2", "F2"), ("fkey_f3", "F3"), ("fkey_f4", "F4")):
+		val = device_doc.get(fieldname)
+		if val:
+			params[key] = val.split(" - ")[0]
+	return _queue_config(device_doc, "3 - Function Key Config", params)
+
+
+def push_enrollment_options(device_doc):
+	def _select_num(fieldname):
+		val = device_doc.get(fieldname)
+		return val.split(" - ")[0] if val else None
+
+	params = {"enroll-on-device": 1 if device_doc.enroll_on_device else 0}
+	for fieldname, key in (("enroll_using", "enroll-using"), ("temp_per_finger", "temp-per-finger"), ("enroll_mode", "enroll-mode")):
+		val = _select_num(fieldname)
+		if val is not None:
+			params[key] = val
+	for fieldname, key in (("enroll_finger_count", "enroll-finger-count"), ("enroll_palm_count", "enroll-palm-count"),
+	                        ("enroll_card_count", "enroll-card-count")):
+		val = device_doc.get(fieldname)
+		if val:
+			params[key] = val
+	params["enroll-mode-adaptive"] = 1 if device_doc.enroll_mode_adaptive else 0
+	return _queue_config(device_doc, "4 - Enrollment Options", params)
+
+
+def push_reader_parameters(device_doc):
+	def _select_num(fieldname):
+		val = device_doc.get(fieldname)
+		return val.split(" - ")[0] if val else None
+
+	params = {}
+	for fieldname, key in (("reader1", "reader1"), ("reader2", "reader2"), ("reader3", "reader3"),
+	                        ("door_access_mode", "door-access-mode"), ("door_entry_exit_mode", "door-entry-exit-mode"),
+	                        ("reader_access_mode", "reader-access-mode"), ("reader_entry_exit_mode", "reader-entry-exit-mode")):
+		val = _select_num(fieldname)
+		if val is not None:
+			params[key] = val
+	if device_doc.tag_re_detect_delay:
+		params["tag-re-detect-delay"] = device_doc.tag_re_detect_delay
+	return _queue_config(device_doc, "5 - Reader Parameters", params)
+
+
+def push_finger_reader_parameters(device_doc):
+	def _select_num(fieldname):
+		val = device_doc.get(fieldname)
+		return val.split(" - ")[0] if val else None
+
+	params = {}
+	for fieldname, key in (("finger_security", "security"), ("finger_lighting_cond", "lighting-cond"),
+	                        ("finger_sensitivity", "sensitivity"), ("finger_fast_mode", "fast-mode"),
+	                        ("finger_image_quality", "image-quality")):
+		val = _select_num(fieldname)
+		if val is not None:
+			params[key] = val
+	return _queue_config(device_doc, "6 - Finger Reader Parameters", params)
+
+
+def push_door_features(device_doc):
+	def _select_num(fieldname):
+		val = device_doc.get(fieldname)
+		return val.split(" - ")[0] if val else None
+
+	params = {
+		"allow-exit-when-locked": 1 if device_doc.allow_exit_when_locked else 0,
+		"auto-relock": 1 if device_doc.auto_relock else 0,
+		"asc-active": 1 if device_doc.asc_active else 0,
+		"buzzer-mute": 1 if device_doc.buzzer_mute else 0,
+		"door-sense-active": 1 if device_doc.door_sense_active else 0,
+		"supervised": 1 if device_doc.supervised else 0,
+		"exit-switch": 1 if device_doc.exit_switch else 0,
+		"aux-output-enable": 1 if device_doc.aux_output_enable else 0,
+		"greeting-msg-enable": 1 if device_doc.greeting_msg_enable else 0,
+	}
+	if device_doc.door_sense_active:
+		val = _select_num("door_sense")
+		if val is not None:
+			params["door-sense"] = val
+	if device_doc.duplicate_access_time_interval:
+		params["duplicate-access-time-interval"] = device_doc.duplicate_access_time_interval
+	if device_doc.greeting_msg_enable:
+		for row in (device_doc.greeting_messages or []):
+			slot = row.slot
+			if not slot:
+				continue
+			if row.message:
+				params[f"greeting-msg{slot}"] = row.message[:21]
+			params[f"greeting-start-time-hh{slot}"] = row.start_hh or 0
+			params[f"greeting-start-time-mm{slot}"] = row.start_mm or 0
+			params[f"greeting-end-time-hh{slot}"] = row.end_hh or 0
+			params[f"greeting-end-time-mm{slot}"] = row.end_mm or 0
+	return _queue_config(device_doc, "8 - Door Features", params)
+
+
+def push_system_timers(device_doc):
+	params = {}
+	field_map = {
+		"alarm_ack_timer": "alarm-ack-timer", "idwt": "idwt",
+		"multi_access_wait_timer": "multi-access-wait-timer",
+		"palm_enroll_timeout": "palm-enroll-time-out", "pulse_time": "pulse-time",
+		"auto_relock_timer": "auto-relock-timer",
+	}
+	for fieldname, api_key in field_map.items():
+		val = device_doc.get(fieldname)
+		if val:
+			params[api_key] = val
+	return _queue_config(device_doc, "9 - System Timers", params)
+
+
+def push_ftp_server_config(device_doc):
+	def _select_num(fieldname):
+		val = device_doc.get(fieldname)
+		return val.split(" - ")[0] if val else None
+
+	params = {"auto-upgd": 0 if device_doc.ftp_auto_upgrade else 1}
+	if device_doc.ftp_url:
+		params["ftp-url"] = device_doc.ftp_url[:253]
+	if device_doc.ftp_username:
+		params["ftp-user-name"] = device_doc.ftp_username[:40]
+	if device_doc.ftp_password:
+		params["ftp-pass"] = device_doc.get_password("ftp_password")[:40]
+	val = _select_num("ftp_upgrade_on")
+	if val is not None:
+		params["upgd-on"] = val
+	return _queue_config(device_doc, "11 - FTP Server", params)
+
+
 def enable_face_recognition(device_doc):
 	"""Queues config-id 12 (Face Parameters) — a DEVICE-level setting, not
 	per-employee, that turns the face-recognition subsystem on at all.
-	This is separate from (and in addition to) config-id 10's per-user
-	enable-fr field: per the manual, "By default it is inactive" at the
-	device level regardless of any per-user setting, so without this the
-	device's FR subsystem may never activate even for correctly-configured
-	active users.
-
 	NOTE the polarity here is the OPPOSITE of config-id 10's enable-fr:
 	  config-id 10 (per-user):   0 = Enable, 1 = Disable
 	  config-id 12 (per-device): 0 = Disable, 1 = Enable
-
-	Builds the payload from COSEC Device's structured Face Parameters
+	Builds the full payload from COSEC Device's structured Face Parameters
 	fields, matching the manual's field table exactly.
 	"""
-	params = {
-		"enable-fr": 1,
-		"capturing-mode": (device_doc.capturing_mode or "1 - Free Scan").split(" - ")[0],
-	}
+	def _select_num(fieldname):
+		val = device_doc.get(fieldname)
+		return val.split(" - ")[0] if val else None
+
+	params = {"enable-fr": 1}
+	cap_mode = _select_num("capturing_mode")
+	if cap_mode is not None:
+		params["capturing-mode"] = cap_mode
 	if device_doc.enable_free_scan_timeout:
 		params["enable-free-scan-timeout"] = 1
 		if device_doc.free_scan_timeout:
@@ -65,175 +289,78 @@ def enable_face_recognition(device_doc):
 		params["Unidentified-face-feedback"] = 1
 	if device_doc.unidentified_face_event:
 		params["Unidentified-face-event"] = 1
+	if device_doc.access_via_qr:
+		params["access-via-qr"] = 1
 
-	config_row = frappe.new_doc("COSEC Config Queue")
-	config_row.device = device_doc.name
-	config_row.config_id = "12 - Face Parameters (ARGO FACE only)"
-	config_row.parameters = frappe.as_json(params)
-	config_row.insert(ignore_permissions=True)
+	return _queue_config(device_doc, "12 - Face Parameters (ARGO FACE only)", params)
+
+
+# ---------------------------------------------------------------------------
+# DEVICE COMMAND button group — 13 simple device-level commands. All of
+# these take NO parameters beyond cmd-id itself per the manual (confirmed
+# directly, each command's "Get Command Response Fields" table lists only
+# cmd-id) -- so each is just a one-line queue call.
+# ---------------------------------------------------------------------------
+def _queue_device_command(device_doc, cmd_id_label):
+	command_row = frappe.new_doc("COSEC Command Queue")
+	command_row.device = device_doc.name
+	command_row.cmd_id = cmd_id_label
+	command_row.parameters = frappe.as_json({})
+	command_row.insert(ignore_permissions=True)
 	frappe.db.commit()
-	return config_row.name
+	return command_row.name
 
 
-def _queue_config(device_doc, config_id_label, params):
-	"""Shared helper: create a COSEC Config Queue row for the given device
-	with the given config-id label and parameters dict."""
-	config_row = frappe.new_doc("COSEC Config Queue")
-	config_row.device = device_doc.name
-	config_row.config_id = config_id_label
-	config_row.parameters = frappe.as_json(params)
-	config_row.insert(ignore_permissions=True)
-	frappe.db.commit()
-	return config_row.name
+def clear_alarm(device_doc):
+	return _queue_device_command(device_doc, "10 - Clear Alarm")
 
 
-def push_date_time_config(device_doc):
-	now = frappe.utils.now_datetime()
-	if device_doc.dt_sync_with_server:
-		d, t = now.date(), now.time()
-	else:
-		d = frappe.utils.getdate(device_doc.dt_date) if device_doc.dt_date else now.date()
-		t = frappe.utils.get_time(device_doc.dt_time) if device_doc.dt_time else now.time()
-	params = {
-		"date-dd": d.day, "date-mm": d.month, "date-yyyy": d.year,
-		"time-hh": t.hour, "time-mm": t.minute, "time-ss": t.second,
-	}
-	if device_doc.dt_timezone_index is not None and device_doc.dt_timezone_index != 0:
-		params["timezone-index"] = device_doc.dt_timezone_index
-	if device_doc.dt_dst_enable:
-		params["dst-enable"] = 1
-	return _queue_config(device_doc, "1 - Date & Time", params)
+def acknowledge_alarm(device_doc):
+	return _queue_device_command(device_doc, "11 - Acknowledge Alarm")
 
 
-def push_device_basic_config(device_doc):
-	params = {}
-	if device_doc.device_name:
-		params["device-name"] = device_doc.device_name[:20]
-	if device_doc.basic_lcd_brightness is not None and device_doc.basic_lcd_brightness != 0:
-		params["lcd-brightness"] = device_doc.basic_lcd_brightness
-	if device_doc.basic_volume is not None and device_doc.basic_volume != 0:
-		params["volume"] = device_doc.basic_volume
-	if device_doc.basic_language is not None and device_doc.basic_language != 0:
-		params["language"] = device_doc.basic_language
-	return _queue_config(device_doc, "2 - Device Basic Config", params)
+def lock_door(device_doc):
+	return _queue_device_command(device_doc, "12 - Lock Door")
 
 
-def push_function_key_config(device_doc):
-	params = {}
-	for i in (1, 2, 3, 4):
-		val = device_doc.get(f"fkey_{i}")
-		if val is not None and val != 0:
-			params[f"fkey-{i}"] = val
-	return _queue_config(device_doc, "3 - Function Key Config", params)
+def unlock_door(device_doc):
+	return _queue_device_command(device_doc, "13 - Unlock Door")
 
 
-def push_enrollment_options(device_doc):
-	params = {
-		"enroll-mode": (device_doc.enroll_mode or "1 - User").split(" - ")[0],
-		"verify-enroll": 1 if device_doc.verify_enroll else 0,
-		"duplicate-check": 1 if device_doc.duplicate_check else 0,
-	}
-	return _queue_config(device_doc, "4 - Enrollment Options", params)
+def normalize_door(device_doc):
+	return _queue_device_command(device_doc, "14 - Normalize Door")
 
 
-def push_reader_parameters(device_doc):
-	params = {}
-	if device_doc.reader1_type:
-		params["reader1"] = device_doc.reader1_type.split(" - ")[0]
-	if device_doc.door_access_mode:
-		params["door-access-mode"] = device_doc.door_access_mode.split(" - ")[0]
-	if device_doc.entry_exit_mode:
-		params["entry-exit-mode"] = device_doc.entry_exit_mode.split(" - ")[0]
-	return _queue_config(device_doc, "5 - Reader Parameters", params)
+def open_door(device_doc):
+	return _queue_device_command(device_doc, "15 - Open Door")
 
 
-def push_finger_reader_parameters(device_doc):
-	params = {}
-	if device_doc.finger_security:
-		params["security"] = device_doc.finger_security.split(" - ")[0]
-	if device_doc.finger_lighting_cond:
-		params["lighting-cond"] = device_doc.finger_lighting_cond.split(" - ")[0]
-	if device_doc.finger_sensitivity is not None and device_doc.finger_sensitivity != 0:
-		params["sensitivity"] = device_doc.finger_sensitivity
-	if device_doc.finger_fast_mode is not None and device_doc.finger_fast_mode != 0:
-		params["fast-mode"] = device_doc.finger_fast_mode
-	if device_doc.finger_image_quality is not None and device_doc.finger_image_quality != 0:
-		params["image-quality"] = device_doc.finger_image_quality
-	return _queue_config(device_doc, "6 - Finger Reader Parameters", params)
+def get_current_event_seq_no(device_doc):
+	return _queue_device_command(device_doc, "16 - Get Current Event Seq No")
 
 
-def push_palm_reader_parameters(device_doc):
-	params = {}
-	if device_doc.palm_security is not None and device_doc.palm_security != 0:
-		params["security"] = device_doc.palm_security
-	if device_doc.palm_matching_timeout:
-		params["palm-matching-timeout"] = device_doc.palm_matching_timeout
-	if device_doc.palm_temp_quality:
-		params["palm-temp-quality"] = device_doc.palm_temp_quality.split(" - ")[0]
-	return _queue_config(device_doc, "7 - Palm Reader Parameters", params)
+def default_device(device_doc):
+	return _queue_device_command(device_doc, "17 - Default Device")
 
 
-def push_door_features(device_doc):
-	params = {
-		"allow-exit-when-locked": 1 if device_doc.allow_exit_when_locked else 0,
-		"auto-relock": 1 if device_doc.auto_relock else 0,
-		"asc-active": 1 if device_doc.asc_active else 0,
-		"buzzer-mute": 1 if device_doc.buzzer_mute else 0,
-		"door-sense-active": 1 if device_doc.door_sense_active else 0,
-		"supervised": 1 if device_doc.supervised else 0,
-		"exit-switch": 1 if device_doc.exit_switch else 0,
-		"aux-output-enable": 1 if device_doc.aux_output_enable else 0,
-		"greeting-msg-enable": 1 if device_doc.greeting_msg_enable else 0,
-	}
-	if device_doc.door_sense_active and device_doc.door_sense:
-		params["door-sense"] = device_doc.door_sense.split(" - ")[0]
-	if device_doc.duplicate_access_time_interval:
-		params["duplicate-access-time-interval"] = device_doc.duplicate_access_time_interval
-	if device_doc.greeting_msg_enable:
-		for row in (device_doc.greeting_messages or []):
-			slot = row.slot
-			if not slot:
-				continue
-			if row.message:
-				params[f"greeting-msg{slot}"] = row.message[:21]
-			params[f"greeting-start-time-hh{slot}"] = row.start_hh or 0
-			params[f"greeting-start-time-mm{slot}"] = row.start_mm or 0
-			params[f"greeting-end-time-hh{slot}"] = row.end_hh or 0
-			params[f"greeting-end-time-mm{slot}"] = row.end_mm or 0
-	return _queue_config(device_doc, "8 - Door Features", params)
+def reboot_device(device_doc):
+	return _queue_device_command(device_doc, "18 - Reboot Device")
 
 
-def push_system_timers(device_doc):
-	params = {}
-	field_map = {
-		"alarm_ack_timer": "alarm-ack-timer",
-		"idwt": "idwt",
-		"multi_access_wait_timer": "multi-access-wait-timer",
-		"palm_enroll_timeout": "palm-enroll-time-out",
-		"pulse_time": "pulse-time",
-		"auto_relock_timer": "auto-relock-timer",
-	}
-	for fieldname, api_key in field_map.items():
-		val = device_doc.get(fieldname)
-		if val:
-			params[api_key] = val
-	return _queue_config(device_doc, "9 - System Timers", params)
+def activate_aux_relay(device_doc):
+	return _queue_device_command(device_doc, "19 - Activate Aux Relay")
 
 
-def push_ftp_server_config(device_doc):
-	params = {
-		# Inverted polarity per the manual: 0 = Enable auto upgrade.
-		"auto-upgd": 0 if device_doc.ftp_auto_upgrade else 1,
-	}
-	if device_doc.ftp_url:
-		params["ftp-url"] = device_doc.ftp_url[:253]
-	if device_doc.ftp_username:
-		params["ftp-user-name"] = device_doc.ftp_username[:40]
-	if device_doc.ftp_password:
-		params["ftp-pass"] = device_doc.get_password("ftp_password")[:40]
-	if device_doc.ftp_upgrade_on:
-		params["upgd-on"] = device_doc.ftp_upgrade_on.split(" - ")[0]
-	return _queue_config(device_doc, "11 - FTP Server", params)
+def deactivate_aux_relay(device_doc):
+	return _queue_device_command(device_doc, "20 - Deactivate Aux Relay")
+
+
+def firmware_upgrade(device_doc):
+	return _queue_device_command(device_doc, "21 - Firmware Upgrade")
+
+
+def get_user_count(device_doc):
+	return _queue_device_command(device_doc, "22 - Get User Count")
 
 
 def push_custom_config(device_doc):
@@ -337,16 +464,50 @@ def push_user_to_device(access_doc):
 
 def enroll_credential(access_doc):
 	employee = frappe.get_doc("COSEC Employee", access_doc.employee)
+	cred_type_number = access_doc.cred_type.split(" - ")[0]
+
+	params = {
+		"cred-type": int(cred_type_number),
+		"user-id": employee.cosec_user_id,
+		"finger-no": access_doc.enroll_finger_count or 1,
+		"card-no": access_doc.enroll_card_count or 1,
+		"palm-no": access_doc.enroll_palm_count or 1,
+		"face-no": access_doc.enroll_face_count or 1,
+	}
+	if access_doc.enroll_format:
+		params["format"] = access_doc.enroll_format.split(" - ")[0]
+
+	# Smart Card write-back flags + values -- only meaningful when
+	# cred-type = Smart Card (2), but harmless to include otherwise since
+	# the device only writes to card format when that credential type is
+	# actually being enrolled.
+	w_flags = {
+		"w_ref_user_id": "w-ref-user-id", "w_name": "w-name", "w_asc": "w-asc", "w_fc": "w-fc",
+		"w_designation": "w-designation", "w_branch": "w-branch", "w_department": "w-department",
+		"w_bg": "w-bg", "w_contact": "w-contact", "w_medical_history": "w-medical-history",
+		"w_palm_template": "w-palm-template",
+	}
+	for fieldname, api_key in w_flags.items():
+		if access_doc.get(fieldname):
+			params[api_key] = 1
+	if access_doc.w_fp_template:
+		params["w-fp-template"] = access_doc.w_fp_template.split(" - ")[0]
+
+	value_fields = {
+		"card_write_name": "name", "card_write_designation": "designation",
+		"card_write_branch": "branch", "card_write_department": "department",
+		"card_write_bg": "bg", "card_write_contact": "contact",
+		"card_write_medical_history": "medical-history",
+	}
+	for fieldname, api_key in value_fields.items():
+		val = access_doc.get(fieldname)
+		if val:
+			params[api_key] = val
 
 	command_row = frappe.new_doc("COSEC Command Queue")
 	command_row.device = access_doc.device
 	command_row.cmd_id = "1 - Enroll Credential"
-	cred_type_number = access_doc.cred_type.split(" - ")[0]
-	command_row.parameters = frappe.as_json({
-		"cred-type": int(cred_type_number),
-		"user-id": employee.cosec_user_id,
-		"finger-no": access_doc.finger_no or 1,
-	})
+	command_row.parameters = frappe.as_json(params)
 	command_row.insert(ignore_permissions=True)
 
 	access_doc.status = "Enroll Queued"
@@ -357,12 +518,14 @@ def enroll_credential(access_doc):
 
 
 def delete_credential(access_doc):
+	"""Delete Credential (cmd-id 2) uses a SIMPLER cred-type set
+	(1-Card/2-Finger/3-Palm/4-Face) than Enroll's -- see simple_cred_type."""
 	employee = frappe.get_doc("COSEC Employee", access_doc.employee)
 
 	command_row = frappe.new_doc("COSEC Command Queue")
 	command_row.device = access_doc.device
 	command_row.cmd_id = "2 - Delete Credential"
-	cred_type_number = access_doc.cred_type.split(" - ")[0]
+	cred_type_number = access_doc.simple_cred_type.split(" - ")[0]
 	command_row.parameters = frappe.as_json({
 		"cred-type": int(cred_type_number),
 		"user-id": employee.cosec_user_id,
@@ -376,16 +539,15 @@ def delete_credential(access_doc):
 	return command_row.name
 
 
-def _queue_user_command(access_doc, cmd_id_label, extra_params=None):
-	"""Shared helper for the ad-hoc per-user commands below (Get/Set
-	Credential, Delete All Credentials, Get Credential Count, Delete User,
-	Get/Set User Photo). Unlike push_user_to_device/enroll_credential/
-	delete_credential, these are standalone actions available any time
-	regardless of the row's provisioning status — they don't change
-	access_doc.status, since they're not steps in the linear
-	push -> enroll flow."""
-	employee = frappe.get_doc("COSEC Employee", access_doc.employee)
-	params = {"user-id": employee.cosec_user_id}
+def _queue_user_command(access_doc, cmd_id_label, extra_params=None, include_user_id=True):
+	"""Shared helper for the ad-hoc per-user commands below. Unlike
+	push_user_to_device/enroll_credential/delete_credential, these are
+	standalone actions available any time regardless of the row's
+	provisioning status."""
+	params = {}
+	if include_user_id:
+		employee = frappe.get_doc("COSEC Employee", access_doc.employee)
+		params["user-id"] = employee.cosec_user_id
 	if extra_params:
 		params.update(extra_params)
 
@@ -402,28 +564,46 @@ def _queue_user_command(access_doc, cmd_id_label, extra_params=None):
 
 
 def get_credential(access_doc):
-	cred_type_number = access_doc.cred_type.split(" - ")[0]
-	return _queue_user_command(access_doc, "3 - Get Credential", {"cred-type": int(cred_type_number)})
+	cred_type_number = access_doc.simple_cred_type.split(" - ")[0]
+	index_field_map = {"1": "card-no", "2": "finger-no", "3": "palm-no", "4": "face-no"}
+	index_key = index_field_map.get(cred_type_number, "finger-no")
+	params = {"cred-type": int(cred_type_number), index_key: access_doc.get_credential_index or 0}
+	if access_doc.get_compressed_palm:
+		params["compressed-palm"] = 1
+	if access_doc.get_format:
+		params["format"] = access_doc.get_format.split(" - ")[0]
+	return _queue_user_command(access_doc, "3 - Get Credential", params)
 
 
 def set_credential(access_doc):
 	if not access_doc.set_credential_data:
-		frappe.throw("Fill in 'Credential Template Data (base64)' before using Set Credential.")
-	cred_type_number = access_doc.cred_type.split(" - ")[0]
-	return _queue_user_command(access_doc, "4 - Set Credential", {
+		frappe.throw("Fill in 'Template/Image Data (base64, data-1)' before using Set Credential.")
+	cred_type_number = access_doc.simple_cred_type.split(" - ")[0]
+	params = {
 		"cred-type": int(cred_type_number),
-		"finger-no": access_doc.finger_no or 1,
+		"finger-no": access_doc.set_finger_count or 1,
+		"palm-no": access_doc.set_palm_count or 1,
+		"face-no": access_doc.set_face_count or 1,
 		"data-1": access_doc.set_credential_data,
-	})
+	}
+	if access_doc.set_card_1:
+		params["card-1"] = access_doc.set_card_1
+	if access_doc.set_card_2:
+		params["card-2"] = access_doc.set_card_2
+	if access_doc.set_compressed_palm:
+		params["compressed-palm-1"] = 1
+	return _queue_user_command(access_doc, "4 - Set Credential", params)
 
 
 def delete_all_credentials(access_doc):
-	"""Removes every credential (finger/palm/card/face) for this employee
-	on this device -- functionally equivalent to un-enrolling entirely, so
-	reset status back to 'Not Enrolled' the same way delete_user does,
-	rather than relying on a queue-status confirmation that some devices
-	never send."""
-	result = _queue_user_command(access_doc, "5 - Delete All Credentials")
+	"""Removes every credential of the selected type FOR ALL USERS on this
+	device (per the manual, Delete All Credentials has no user-id
+	parameter at all -- it's device-wide, not per-employee). Reset this
+	row's status back to 'Not Enrolled' since this employee's credentials
+	are certainly gone too, but be aware this command affects every other
+	enrolled user on the device as well."""
+	cred_type_number = access_doc.simple_cred_type.split(" - ")[0]
+	result = _queue_user_command(access_doc, "5 - Delete All Credentials", {"cred-type": int(cred_type_number)}, include_user_id=False)
 	access_doc.status = "Not Enrolled"
 	access_doc.save(ignore_permissions=True)
 	frappe.db.commit()
@@ -431,16 +611,15 @@ def delete_all_credentials(access_doc):
 
 
 def get_credential_count(access_doc):
-	return _queue_user_command(access_doc, "6 - Get Credential Count")
+	cred_type_number = access_doc.simple_cred_type.split(" - ")[0]
+	return _queue_user_command(access_doc, "6 - Get Credential Count", {"cred-type": int(cred_type_number)})
 
 
 def delete_user(access_doc):
 	"""Removes the employee entirely from the device. Reset status back to
-	'Not Enrolled' -- without this, the employee's Employee Device Access
-	record would keep showing a stale 'Enrolled' (or similar) status even
-	though the user genuinely no longer exists on the device, and the
-	Add/Update User button would misleadingly keep saying 'Update User'
-	instead of correctly reverting to 'Add User'."""
+	'Not Enrolled' -- without this, the Add/Update User button would keep
+	misleadingly saying 'Update User' after the user genuinely no longer
+	exists on the device."""
 	result = _queue_user_command(access_doc, "7 - Delete User")
 	access_doc.status = "Not Enrolled"
 	access_doc.save(ignore_permissions=True)
@@ -449,13 +628,18 @@ def delete_user(access_doc):
 
 
 def get_user_photo(access_doc):
-	return _queue_user_command(access_doc, "8 - Get User Photo")
+	photo_format_number = (access_doc.photo_format or "0 - jpeg").split(" - ")[0]
+	return _queue_user_command(access_doc, "8 - Get User Photo", {"photo-format": int(photo_format_number)})
 
 
 def set_user_photo(access_doc):
 	if not access_doc.set_user_photo_data:
-		frappe.throw("Fill in 'User Photo Data (base64)' before using Set User Photo.")
-	return _queue_user_command(access_doc, "9 - Set User Photo", {"data-1": access_doc.set_user_photo_data})
+		frappe.throw("Fill in 'Photo Data (base64)' before using Set User Photo.")
+	photo_format_number = (access_doc.photo_format or "0 - jpeg").split(" - ")[0]
+	return _queue_user_command(access_doc, "9 - Set User Photo", {
+		"photo-format": int(photo_format_number),
+		"data": access_doc.set_user_photo_data,
+	})
 
 
 def sync_status_from_queue_updates():

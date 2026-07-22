@@ -6,12 +6,14 @@ from frappe.model.document import Document
 
 
 class COSECEmployeeDeviceAccess(Document):
+	# --- User Configuration (config-id 10) ---
 	@frappe.whitelist()
 	def push_user_to_device(self):
 		from cosec_attendance.device_provisioning import push_user_to_device
 
 		return push_user_to_device(self)
 
+	# --- User Command (cmd-ids 1-9) ---
 	@frappe.whitelist()
 	def enroll_credential(self):
 		from cosec_attendance.device_provisioning import enroll_credential
@@ -65,4 +67,3 @@ class COSECEmployeeDeviceAccess(Document):
 		from cosec_attendance.device_provisioning import set_user_photo
 
 		return set_user_photo(self)
-

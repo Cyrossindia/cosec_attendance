@@ -107,101 +107,7 @@
    "options": "Enterprise Group"
   },
   {
-   "fieldname": "section_break_face_params",
-   "fieldtype": "Section Break",
-   "label": "Face Parameters (config-id 12 \u2014 ARGO FACE only)",
-   "collapsible": 1,
-   "depends_on": "eval:doc.device_type && doc.device_type.startsWith('8 -')"
-  },
-  {
-   "fieldname": "capturing_mode",
-   "fieldtype": "Select",
-   "label": "Capturing Mode",
-   "default": "1 - Free Scan",
-   "options": "0 - Tap & Go\n1 - Free Scan"
-  },
-  {
-   "fieldname": "column_break_face1",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "enable_free_scan_timeout",
-   "fieldtype": "Check",
-   "label": "Enable Free Scan Timeout",
-   "default": "0"
-  },
-  {
-   "fieldname": "free_scan_timeout",
-   "fieldtype": "Int",
-   "label": "Free Scan Timeout (5-999 sec)",
-   "depends_on": "eval:doc.enable_free_scan_timeout==1"
-  },
-  {
-   "fieldname": "section_break_face2",
-   "fieldtype": "Section Break"
-  },
-  {
-   "fieldname": "identification_timeout",
-   "fieldtype": "Int",
-   "label": "Identification Timeout (1-99 sec)"
-  },
-  {
-   "fieldname": "face_matching_score",
-   "fieldtype": "Float",
-   "label": "Face Matching Score (%)",
-   "precision": "2"
-  },
-  {
-   "fieldname": "column_break_face2",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "threshold_for_face_detection",
-   "fieldtype": "Int",
-   "label": "Threshold for Face Detection (%)"
-  },
-  {
-   "fieldname": "minimum_face_size",
-   "fieldtype": "Int",
-   "label": "Minimum Face Size (%)"
-  },
-  {
-   "fieldname": "section_break_face3",
-   "fieldtype": "Section Break",
-   "label": "Anti-Spoofing & Feedback",
-   "collapsible": 1
-  },
-  {
-   "fieldname": "face_anti_spoofing",
-   "fieldtype": "Check",
-   "label": "Enable Face Anti-Spoofing",
-   "default": "0"
-  },
-  {
-   "fieldname": "face_anti_spoofing_threshold",
-   "fieldtype": "Float",
-   "label": "Anti-Spoofing Threshold (%)",
-   "precision": "2",
-   "depends_on": "eval:doc.face_anti_spoofing==1"
-  },
-  {
-   "fieldname": "column_break_face3",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "unidentified_face_feedback",
-   "fieldtype": "Check",
-   "label": "Show Feedback for Unidentified Face",
-   "default": "0"
-  },
-  {
-   "fieldname": "unidentified_face_event",
-   "fieldtype": "Check",
-   "label": "Generate Unidentified Face Event",
-   "default": "0"
-  },
-  {
-   "fieldname": "section_break_datetime",
+   "fieldname": "sb_cfg1_datetime",
    "fieldtype": "Section Break",
    "label": "Date & Time (config-id 1)",
    "collapsible": 1
@@ -209,161 +115,504 @@
   {
    "fieldname": "dt_sync_with_server",
    "fieldtype": "Check",
-   "label": "Sync with Server's Current Date/Time",
-   "default": "1"
+   "label": "Use Server's Current Date/Time",
+   "default": "1",
+   "description": "If checked, ignores the fields below and sends the server's current date/time when pushed."
   },
   {
-   "fieldname": "dt_date",
-   "fieldtype": "Date",
-   "label": "Date (if not syncing)",
+   "fieldname": "dt_year",
+   "fieldtype": "Int",
+   "label": "Year (2000-2037)",
    "depends_on": "eval:doc.dt_sync_with_server==0"
   },
   {
-   "fieldname": "dt_time",
-   "fieldtype": "Time",
-   "label": "Time (if not syncing)",
+   "fieldname": "dt_month",
+   "fieldtype": "Int",
+   "label": "Month (1-12)",
    "depends_on": "eval:doc.dt_sync_with_server==0"
   },
   {
-   "fieldname": "column_break_datetime",
+   "fieldname": "column_break_dt1",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "dt_timezone_index",
+   "fieldname": "dt_date",
    "fieldtype": "Int",
-   "label": "Timezone Index (0-74)"
+   "label": "Date (1-31)",
+   "depends_on": "eval:doc.dt_sync_with_server==0"
+  },
+  {
+   "fieldname": "dt_hour",
+   "fieldtype": "Int",
+   "label": "Hour (0-23)",
+   "depends_on": "eval:doc.dt_sync_with_server==0"
+  },
+  {
+   "fieldname": "dt_minute",
+   "fieldtype": "Int",
+   "label": "Minute (0-59)",
+   "depends_on": "eval:doc.dt_sync_with_server==0"
+  },
+  {
+   "fieldname": "dt_second",
+   "fieldtype": "Int",
+   "label": "Second (0-59)",
+   "depends_on": "eval:doc.dt_sync_with_server==0"
+  },
+  {
+   "fieldname": "sb_cfg1_display",
+   "fieldtype": "Section Break",
+   "label": "Display & Zone"
+  },
+  {
+   "fieldname": "dt_time_format",
+   "fieldtype": "Select",
+   "label": "Time Format",
+   "options": "0 - 24 Hour\n1 - 12 Hour"
+  },
+  {
+   "fieldname": "dt_time_zone",
+   "fieldtype": "Int",
+   "label": "Time Zone Index (0-74)"
+  },
+  {
+   "fieldname": "sb_cfg1_sync",
+   "fieldtype": "Section Break",
+   "label": "Sync Method",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "dt_update_mode",
+   "fieldtype": "Select",
+   "label": "Update Mode",
+   "options": "0 - Auto\n1 - Manual"
+  },
+  {
+   "fieldname": "dt_ntp_server_type",
+   "fieldtype": "Select",
+   "label": "NTP Server Type",
+   "options": "0 - Predefined\n1 - User Defined"
+  },
+  {
+   "fieldname": "column_break_dt2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "dt_ntp_server",
+   "fieldtype": "Select",
+   "label": "NTP Server (if Predefined)",
+   "options": "0 - ntp1.cs.wisc.edu\n1 - time.windows.com\n2 - time.nist.gov"
+  },
+  {
+   "fieldname": "dt_user_defined_ntp",
+   "fieldtype": "Data",
+   "label": "User Defined NTP (40 chars, if User Defined)"
+  },
+  {
+   "fieldname": "sb_cfg1_dst",
+   "fieldtype": "Section Break",
+   "label": "Daylight Saving Time",
+   "collapsible": 1
   },
   {
    "fieldname": "dt_dst_enable",
-   "fieldtype": "Check",
-   "label": "Enable Daylight Saving Time",
-   "default": "0"
+   "fieldtype": "Select",
+   "label": "DST Mode",
+   "options": "0 - Disable\n1 - Day Month wise\n2 - Date Month wise"
   },
   {
-   "fieldname": "section_break_basic",
+   "fieldname": "sb_cfg1_dst_fwd",
+   "fieldtype": "Section Break",
+   "label": "Forward Clock",
+   "depends_on": "eval:doc.dt_dst_enable!='0 - Disable'"
+  },
+  {
+   "fieldname": "fwd_month",
+   "fieldtype": "Select",
+   "label": "Month",
+   "options": "0 - January\n1 - February\n2 - March\n3 - April\n4 - May\n5 - June\n6 - July\n7 - August\n8 - September\n9 - October\n10 - November\n11 - December"
+  },
+  {
+   "fieldname": "fwd_week",
+   "fieldtype": "Select",
+   "label": "Week",
+   "options": "0 - 1st\n1 - 2nd\n2 - 3rd\n3 - 4th\n4 - Last"
+  },
+  {
+   "fieldname": "fwd_day",
+   "fieldtype": "Select",
+   "label": "Day",
+   "options": "0 - Sunday\n1 - Monday\n2 - Tuesday\n3 - Wednesday\n4 - Thursday\n5 - Friday\n6 - Saturday"
+  },
+  {
+   "fieldname": "column_break_fwd",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fwd_date",
+   "fieldtype": "Int",
+   "label": "Date (1-31)"
+  },
+  {
+   "fieldname": "fwd_time_hh",
+   "fieldtype": "Int",
+   "label": "Hour (0-23)"
+  },
+  {
+   "fieldname": "fwd_time_mm",
+   "fieldtype": "Int",
+   "label": "Minute (0-59)"
+  },
+  {
+   "fieldname": "sb_cfg1_dst_rev",
+   "fieldtype": "Section Break",
+   "label": "Reverse Clock",
+   "depends_on": "eval:doc.dt_dst_enable!='0 - Disable'"
+  },
+  {
+   "fieldname": "rev_month",
+   "fieldtype": "Select",
+   "label": "Month",
+   "options": "0 - January\n1 - February\n2 - March\n3 - April\n4 - May\n5 - June\n6 - July\n7 - August\n8 - September\n9 - October\n10 - November\n11 - December"
+  },
+  {
+   "fieldname": "rev_week",
+   "fieldtype": "Select",
+   "label": "Week",
+   "options": "0 - 1st\n1 - 2nd\n2 - 3rd\n3 - 4th\n4 - Last"
+  },
+  {
+   "fieldname": "rev_day",
+   "fieldtype": "Select",
+   "label": "Day",
+   "options": "0 - Sunday\n1 - Monday\n2 - Tuesday\n3 - Wednesday\n4 - Thursday\n5 - Friday\n6 - Saturday"
+  },
+  {
+   "fieldname": "column_break_rev",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "rev_date",
+   "fieldtype": "Int",
+   "label": "Date (1-31)"
+  },
+  {
+   "fieldname": "rev_time_hh",
+   "fieldtype": "Int",
+   "label": "Hour (0-23)"
+  },
+  {
+   "fieldname": "rev_time_mm",
+   "fieldtype": "Int",
+   "label": "Minute (0-59)"
+  },
+  {
+   "fieldname": "sb_cfg1_dst_duration",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.dt_dst_enable!='0 - Disable'"
+  },
+  {
+   "fieldname": "dst_duration_hh",
+   "fieldtype": "Int",
+   "label": "Clock Shift Duration - Hours (0-23)"
+  },
+  {
+   "fieldname": "dst_duration_mm",
+   "fieldtype": "Int",
+   "label": "Clock Shift Duration - Minutes (0-59)"
+  },
+  {
+   "fieldname": "sb_cfg2_basic",
    "fieldtype": "Section Break",
    "label": "Device Basic Configuration (config-id 2)",
    "collapsible": 1,
    "description": "Display name uses the Device Name / Location field above."
   },
   {
-   "fieldname": "basic_lcd_brightness",
-   "fieldtype": "Int",
-   "label": "LCD Brightness (0-100)"
+   "fieldname": "basic_app",
+   "fieldtype": "Select",
+   "label": "Application",
+   "options": "1 - Access Control + T&A\n2 - T&A"
   },
   {
-   "fieldname": "basic_volume",
+   "fieldname": "basic_asc_code",
    "fieldtype": "Int",
-   "label": "Buzzer Volume (0-10)"
+   "label": "ASC Code (1-65535)"
   },
   {
-   "fieldname": "column_break_basic",
+   "fieldname": "column_break_basic1",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "basic_language",
+   "fieldname": "basic_max_fingers",
    "fieldtype": "Int",
-   "label": "UI Language Index"
+   "label": "Max Finger Templates per User (1-10)"
   },
   {
-   "fieldname": "section_break_fkey",
+   "fieldname": "basic_max_palms",
+   "fieldtype": "Int",
+   "label": "Max Palm Templates per User (1-10)"
+  },
+  {
+   "fieldname": "basic_max_faces",
+   "fieldtype": "Int",
+   "label": "Max Face Images per User (1-30)"
+  },
+  {
+   "fieldname": "sb_cfg2_events",
    "fieldtype": "Section Break",
-   "label": "Function Key Configuration (config-id 3)",
+   "label": "Events",
    "collapsible": 1
   },
   {
-   "fieldname": "fkey_1",
-   "fieldtype": "Int",
-   "label": "Function Key 1"
+   "fieldname": "basic_generate_invalid_user_events",
+   "fieldtype": "Check",
+   "label": "Generate Invalid User Events"
   },
   {
-   "fieldname": "fkey_2",
-   "fieldtype": "Int",
-   "label": "Function Key 2"
+   "fieldname": "basic_generate_exit_switch_events",
+   "fieldtype": "Check",
+   "label": "Generate Exit Switch Events"
+  },
+  {
+   "fieldname": "sb_cfg2_cardkeys",
+   "fieldtype": "Section Break",
+   "label": "Card Custom Keys",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "basic_mifare_custom_key_enable",
+   "fieldtype": "Check",
+   "label": "Enable Mifare Custom Key"
+  },
+  {
+   "fieldname": "basic_mifare_custom_key",
+   "fieldtype": "Data",
+   "label": "Mifare Custom Key (12 hex digits)",
+   "depends_on": "eval:doc.basic_mifare_custom_key_enable==1"
+  },
+  {
+   "fieldname": "column_break_basic2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "basic_hid_iclass_custom_key_enable",
+   "fieldtype": "Check",
+   "label": "Enable HID iCLASS Custom Key"
+  },
+  {
+   "fieldname": "basic_hid_iclass_custom_key",
+   "fieldtype": "Data",
+   "label": "HID iCLASS Custom Key (16 hex digits)",
+   "depends_on": "eval:doc.basic_hid_iclass_custom_key_enable==1"
+  },
+  {
+   "fieldname": "basic_card_custom_key_auto_update",
+   "fieldtype": "Check",
+   "label": "Auto-Update Card Custom Key"
+  },
+  {
+   "fieldname": "sb_cfg2_misc",
+   "fieldtype": "Section Break",
+   "label": "Other",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "basic_finger_format",
+   "fieldtype": "Select",
+   "label": "Finger Template Format",
+   "options": "0 - Proprietary\n1 - ISO\n2 - Lumidigm ISO"
+  },
+  {
+   "fieldname": "basic_manual_door_mode_selection",
+   "fieldtype": "Check",
+   "label": "Enable Manual Door Mode Selection"
+  },
+  {
+   "fieldname": "sb_cfg3_fkey",
+   "fieldtype": "Section Break",
+   "label": "Function Key Configuration (config-id 3)",
+   "collapsible": 1,
+   "description": "Not applicable for ARGO FACE, VEGA, PATH V2, ARGO, ARC DC200."
+  },
+  {
+   "fieldname": "fkey_f1",
+   "fieldtype": "Select",
+   "label": "F1",
+   "options": "0 - None\n1 - Official Work IN\n2 - Official Work OUT\n3 - Short Leave IN\n4 - Short Leave OUT\n5 - Regular IN\n6 - Regular OUT\n7 - Break End\n8 - Break Start\n9 - Overtime IN\n10 - Overtime OUT"
+  },
+  {
+   "fieldname": "fkey_f2",
+   "fieldtype": "Select",
+   "label": "F2",
+   "options": "0 - None\n1 - Official Work IN\n2 - Official Work OUT\n3 - Short Leave IN\n4 - Short Leave OUT\n5 - Regular IN\n6 - Regular OUT\n7 - Break End\n8 - Break Start\n9 - Overtime IN\n10 - Overtime OUT"
   },
   {
    "fieldname": "column_break_fkey",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "fkey_3",
-   "fieldtype": "Int",
-   "label": "Function Key 3"
+   "fieldname": "fkey_f3",
+   "fieldtype": "Select",
+   "label": "F3",
+   "options": "0 - None\n1 - Official Work IN\n2 - Official Work OUT\n3 - Short Leave IN\n4 - Short Leave OUT\n5 - Regular IN\n6 - Regular OUT\n7 - Break End\n8 - Break Start\n9 - Overtime IN\n10 - Overtime OUT"
   },
   {
-   "fieldname": "fkey_4",
-   "fieldtype": "Int",
-   "label": "Function Key 4"
+   "fieldname": "fkey_f4",
+   "fieldtype": "Select",
+   "label": "F4",
+   "options": "0 - None\n1 - Official Work IN\n2 - Official Work OUT\n3 - Short Leave IN\n4 - Short Leave OUT\n5 - Regular IN\n6 - Regular OUT\n7 - Break End\n8 - Break Start\n9 - Overtime IN\n10 - Overtime OUT"
   },
   {
-   "fieldname": "section_break_enroll",
+   "fieldname": "sb_cfg4_enroll",
    "fieldtype": "Section Break",
-   "label": "Enrollment Options (config-id 4)",
+   "label": "Enrollment Option (config-id 4)",
    "collapsible": 1
+  },
+  {
+   "fieldname": "enroll_on_device",
+   "fieldtype": "Check",
+   "label": "Enable Enrollment on Device"
+  },
+  {
+   "fieldname": "enroll_using",
+   "fieldtype": "Select",
+   "label": "Enroll Using",
+   "options": "0 - User ID\n1 - Reference No."
+  },
+  {
+   "fieldname": "column_break_enroll1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "temp_per_finger",
+   "fieldtype": "Select",
+   "label": "Templates per Finger",
+   "options": "0 - Single Template/Finger\n1 - Dual Template/Finger"
+  },
+  {
+   "fieldname": "sb_cfg4_counts",
+   "fieldtype": "Section Break",
+   "label": "Enrollment Counts (per cycle)"
+  },
+  {
+   "fieldname": "enroll_finger_count",
+   "fieldtype": "Int",
+   "label": "Finger Count (1-10)"
+  },
+  {
+   "fieldname": "enroll_palm_count",
+   "fieldtype": "Int",
+   "label": "Palm Count (1-10)"
+  },
+  {
+   "fieldname": "column_break_enroll2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "enroll_card_count",
+   "fieldtype": "Int",
+   "label": "Card Count (1-4)"
+  },
+  {
+   "fieldname": "sb_cfg4_mode",
+   "fieldtype": "Section Break",
+   "label": "Enrollment Mode"
   },
   {
    "fieldname": "enroll_mode",
    "fieldtype": "Select",
-   "label": "Enrollment Mode",
-   "default": "1 - User",
-   "options": "0 - Admin Only\n1 - User\n2 - Both"
+   "label": "Enrollment Mode (via device)",
+   "options": "0 - Read Only Card\n1 - Smart Card\n2 - Biometric\n3 - Biometric then Card\n7 - Face"
   },
   {
-   "fieldname": "verify_enroll",
+   "fieldname": "enroll_mode_adaptive",
    "fieldtype": "Check",
-   "label": "Verify Credential After Enrollment",
-   "default": "1"
+   "label": "PVR Adaptive Mode",
+   "description": "PVR Door only; not applicable to other device types."
   },
   {
-   "fieldname": "column_break_enroll",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "duplicate_check",
-   "fieldtype": "Check",
-   "label": "Check for Duplicate Credentials",
-   "default": "1"
-  },
-  {
-   "fieldname": "section_break_reader",
+   "fieldname": "sb_cfg5_reader",
    "fieldtype": "Section Break",
    "label": "Reader Parameters (config-id 5)",
    "collapsible": 1,
-   "description": "Direct-door devices only. ARC DC200's reader-group model (readergrp1/2, OSDP) isn't built as its own section yet \u2014 use Push Custom Configuration below for that."
+   "description": "Direct-door devices only. ARC DC200's separate reader-group model (rs-485/wiegand/OSDP per reader group) isn't built as its own section \u2014 use Push Custom Configuration for that."
   },
   {
-   "fieldname": "reader1_type",
+   "fieldname": "reader1",
    "fieldtype": "Select",
-   "label": "Reader 1 Type",
-   "options": "0 - None\n1 - EM Prox\n2 - HID Prox\n3 - MiFare\n4 - HID iCLASS\n5 - Combo\n13 - CB-U\n15 - ATOM RD300\n16 - ATOM RD200\n17 - ATOM RD100"
+   "label": "Reader 1 (Internal Card Reader)",
+   "options": "0 - None\n1 - EM Prox Reader\n2 - HID Prox Reader\n3 - MiFare Reader\n4 - HID iCLASS-U Reader\n5 - HID iCLASS-W Reader"
+  },
+  {
+   "fieldname": "reader2",
+   "fieldtype": "Select",
+   "label": "Reader 2 (Internal Biometric Reader)",
+   "options": "0 - None\n1 - Finger Reader\n2 - Palm Vein Reader"
+  },
+  {
+   "fieldname": "column_break_reader1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reader3",
+   "fieldtype": "Select",
+   "label": "Reader 3 (External Reader)",
+   "options": "0 - None\n1 - EM Prox Reader\n2 - HID Prox Reader\n3 - MiFare U Reader\n4 - HID iCLASS-U Reader\n5 - Finger Reader\n6 - HID iCLASS-W Reader\n7 - Blank\n8 - UHF Reader\n9 - Combo Exit Reader\n10 - Mifare-W Reader\n11 - PIN-W-Reader\n12 - Card + PIN - W Reader\n13 - CB - U Reader\n14 - CB - W Reader\n15 - ATOM RD300\n16 - ATOM RD200\n17 - ATOM RD100"
+  },
+  {
+   "fieldname": "sb_cfg5_mode",
+   "fieldtype": "Section Break",
+   "label": "Access Modes"
   },
   {
    "fieldname": "door_access_mode",
    "fieldtype": "Select",
    "label": "Door Access Mode",
-   "options": "0 - Card\n1 - Biometric\n2 - Card + PIN\n3 - Biometric + PIN\n4 - Card + Biometric\n5 - Biometric + Card + PIN\n6 - Anyone\n12 - Biometric then Card\n14 - None\n19 - BLE\n20 - Card then Biometrics"
+   "options": "0 - Card\n1 - Biometric\n2 - Card+PIN\n3 - PIN+Biometric\n4 - Card+Biometric\n5 - Card+PIN+Biometric\n6 - Any One\n11 - Biometric+Group\n12 - Biometric then Card\n14 - None\n15 - Face\n16 - Card+Face\n17 - PIN+Face\n18 - Biometric+Face\n20 - Card then Biometrics"
   },
   {
-   "fieldname": "column_break_reader",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "entry_exit_mode",
+   "fieldname": "door_entry_exit_mode",
    "fieldtype": "Select",
-   "label": "Entry/Exit Mode",
+   "label": "Door Entry/Exit Mode",
    "options": "0 - Entry\n1 - Exit"
   },
   {
-   "fieldname": "section_break_finger",
+   "fieldname": "column_break_reader2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reader_access_mode",
+   "fieldtype": "Select",
+   "label": "External Reader Access Mode",
+   "options": "0 - Card\n1 - Biometric\n2 - Card+PIN\n3 - Biometric+PIN\n4 - Card+Biometric\n5 - Biometric+Card+PIN\n6 - Anyone\n12 - Biometric then Card\n14 - None\n19 - BLE\n20 - Card then Biometrics"
+  },
+  {
+   "fieldname": "reader_entry_exit_mode",
+   "fieldtype": "Select",
+   "label": "External Reader Entry/Exit Mode",
+   "options": "0 - Entry\n1 - Exit"
+  },
+  {
+   "fieldname": "sb_cfg5_misc",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "tag_re_detect_delay",
+   "fieldtype": "Int",
+   "label": "Tag Re-Detection Delay (0-3600 sec, default 600)"
+  },
+  {
+   "fieldname": "sb_cfg6_finger",
    "fieldtype": "Section Break",
-   "label": "Finger Reader Parameters (config-id 6)",
+   "label": "Finger Reader Parameter (config-id 6)",
    "collapsible": 1
   },
   {
    "fieldname": "finger_security",
    "fieldtype": "Select",
    "label": "Security Level",
-   "options": "0 - Low (L1)\n1 - L2\n2 - L3\n3 - L4\n4 - High (L5)"
+   "options": "0 - Level 1 (Low)\n1 - Level 2\n2 - Level 3\n3 - Level 4\n4 - Level 5 (High)"
   },
   {
    "fieldname": "finger_lighting_cond",
@@ -372,52 +621,29 @@
    "options": "0 - Outdoor\n1 - Indoor"
   },
   {
-   "fieldname": "column_break_finger",
+   "fieldname": "column_break_finger1",
    "fieldtype": "Column Break"
   },
   {
    "fieldname": "finger_sensitivity",
-   "fieldtype": "Int",
-   "label": "Sensitivity (0-7)"
+   "fieldtype": "Select",
+   "label": "Sensitivity",
+   "options": "0 - Level 1 (Low)\n1 - Level 2\n2 - Level 3\n3 - Level 4\n4 - Level 5\n5 - Level 6\n6 - Level 7\n7 - Level 8 (High)"
   },
   {
    "fieldname": "finger_fast_mode",
-   "fieldtype": "Int",
-   "label": "Fast Mode (0-6)"
+   "fieldtype": "Select",
+   "label": "Fast Mode",
+   "options": "0 - 1 (Normal)\n1 - 2\n2 - 3\n3 - 4\n4 - 5\n5 - 6 (Fastest)\n6 - Auto"
   },
   {
    "fieldname": "finger_image_quality",
-   "fieldtype": "Int",
-   "label": "Image Quality (0-3)"
-  },
-  {
-   "fieldname": "section_break_palm",
-   "fieldtype": "Section Break",
-   "label": "Palm Reader Parameters (config-id 7)",
-   "collapsible": 1
-  },
-  {
-   "fieldname": "palm_security",
-   "fieldtype": "Int",
-   "label": "Security (0=Normal .. per device, up to 4=Highest)"
-  },
-  {
-   "fieldname": "palm_matching_timeout",
-   "fieldtype": "Int",
-   "label": "Matching Timeout (0-9999 sec)"
-  },
-  {
-   "fieldname": "column_break_palm",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "palm_temp_quality",
    "fieldtype": "Select",
-   "label": "Template Quality",
-   "options": "0 - Good\n1 - Moderate\n2 - Poor"
+   "label": "Image Quality",
+   "options": "0 - Weak\n1 - Moderate\n2 - Strong\n3 - Strongest"
   },
   {
-   "fieldname": "section_break_door",
+   "fieldname": "sb_cfg8_door",
    "fieldtype": "Section Break",
    "label": "Door Features (config-id 8)",
    "collapsible": 1
@@ -425,8 +651,7 @@
   {
    "fieldname": "allow_exit_when_locked",
    "fieldtype": "Check",
-   "label": "Allow Exit When Locked",
-   "default": "0"
+   "label": "Allow Exit When Locked"
   },
   {
    "fieldname": "auto_relock",
@@ -437,14 +662,12 @@
   {
    "fieldname": "asc_active",
    "fieldtype": "Check",
-   "label": "Additional Security Code Active",
-   "default": "0"
+   "label": "Additional Security Code Active"
   },
   {
    "fieldname": "buzzer_mute",
    "fieldtype": "Check",
-   "label": "Mute Buzzer",
-   "default": "0"
+   "label": "Mute Buzzer"
   },
   {
    "fieldname": "column_break_door1",
@@ -453,8 +676,7 @@
   {
    "fieldname": "door_sense_active",
    "fieldtype": "Check",
-   "label": "Door Sense Active",
-   "default": "0"
+   "label": "Door Sense Active"
   },
   {
    "fieldname": "door_sense",
@@ -466,24 +688,21 @@
   {
    "fieldname": "supervised",
    "fieldtype": "Check",
-   "label": "Supervised Door Sensing",
-   "default": "0"
+   "label": "Supervised Door Sensing"
   },
   {
    "fieldname": "exit_switch",
    "fieldtype": "Check",
-   "label": "Exit Switch Active",
-   "default": "0"
+   "label": "Exit Switch Active"
   },
   {
-   "fieldname": "section_break_door2",
+   "fieldname": "sb_cfg8_aux",
    "fieldtype": "Section Break"
   },
   {
    "fieldname": "aux_output_enable",
    "fieldtype": "Check",
-   "label": "Aux Output Port Active",
-   "default": "0"
+   "label": "Aux Output Port Active"
   },
   {
    "fieldname": "duplicate_access_time_interval",
@@ -498,11 +717,10 @@
   {
    "fieldname": "greeting_msg_enable",
    "fieldtype": "Check",
-   "label": "Enable Greeting Messages",
-   "default": "0"
+   "label": "Enable Greeting Messages"
   },
   {
-   "fieldname": "section_break_greetings",
+   "fieldname": "sb_cfg8_greetings",
    "fieldtype": "Section Break",
    "label": "Greeting Messages (up to 4)",
    "collapsible": 1,
@@ -515,7 +733,7 @@
    "options": "COSEC Greeting Message"
   },
   {
-   "fieldname": "section_break_timers",
+   "fieldname": "sb_cfg9_timers",
    "fieldtype": "Section Break",
    "label": "System Timers (config-id 9)",
    "collapsible": 1
@@ -556,7 +774,7 @@
    "label": "Auto Relock Delay (1-65535 sec)"
   },
   {
-   "fieldname": "section_break_ftp",
+   "fieldname": "sb_cfg11_ftp",
    "fieldtype": "Section Break",
    "label": "FTP Server (config-id 11)",
    "collapsible": 1
@@ -565,8 +783,7 @@
    "fieldname": "ftp_auto_upgrade",
    "fieldtype": "Check",
    "label": "Enable Auto Upgrade",
-   "default": "0",
-   "description": "Inverted polarity per the manual: checked here sends 0 (Enable) to the device."
+   "description": "Inverted polarity per the manual: checked sends 0 (Enable) to the device."
   },
   {
    "fieldname": "ftp_url",
@@ -591,21 +808,114 @@
    "fieldname": "ftp_upgrade_on",
    "fieldtype": "Select",
    "label": "Upgrade Trigger",
-   "options": "0 - By Firmware Version\n1 - By Time"
+   "options": "0 - By Firmware Version\n1 - By Firmware Time"
   },
   {
-   "fieldname": "section_break_advanced_config",
+   "fieldname": "sb_cfg12_face",
+   "fieldtype": "Section Break",
+   "label": "Face Parameters (config-id 12 \u2014 ARGO FACE only)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "capturing_mode",
+   "fieldtype": "Select",
+   "label": "Capturing Mode",
+   "default": "1 - Free Scan",
+   "options": "0 - Tap & Go\n1 - Free Scan"
+  },
+  {
+   "fieldname": "column_break_face1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "enable_free_scan_timeout",
+   "fieldtype": "Check",
+   "label": "Enable Free Scan Timeout"
+  },
+  {
+   "fieldname": "free_scan_timeout",
+   "fieldtype": "Int",
+   "label": "Free Scan Timeout (5-999 sec)",
+   "depends_on": "eval:doc.enable_free_scan_timeout==1"
+  },
+  {
+   "fieldname": "sb_cfg12_face2",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "identification_timeout",
+   "fieldtype": "Int",
+   "label": "Identification Timeout (1-99 sec)"
+  },
+  {
+   "fieldname": "face_matching_score",
+   "fieldtype": "Float",
+   "label": "Face Matching Score (%)",
+   "precision": "2"
+  },
+  {
+   "fieldname": "column_break_face2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "threshold_for_face_detection",
+   "fieldtype": "Int",
+   "label": "Threshold for Face Detection (%)"
+  },
+  {
+   "fieldname": "minimum_face_size",
+   "fieldtype": "Int",
+   "label": "Minimum Face Size (%)"
+  },
+  {
+   "fieldname": "sb_cfg12_face3",
+   "fieldtype": "Section Break",
+   "label": "Anti-Spoofing & Feedback",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "face_anti_spoofing",
+   "fieldtype": "Check",
+   "label": "Enable Face Anti-Spoofing"
+  },
+  {
+   "fieldname": "face_anti_spoofing_threshold",
+   "fieldtype": "Float",
+   "label": "Anti-Spoofing Threshold (%)",
+   "precision": "2",
+   "depends_on": "eval:doc.face_anti_spoofing==1"
+  },
+  {
+   "fieldname": "column_break_face3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "unidentified_face_feedback",
+   "fieldtype": "Check",
+   "label": "Show Feedback for Unidentified Face"
+  },
+  {
+   "fieldname": "unidentified_face_event",
+   "fieldtype": "Check",
+   "label": "Generate Unidentified Face Event"
+  },
+  {
+   "fieldname": "access_via_qr",
+   "fieldtype": "Check",
+   "label": "Allow Access via QR Code"
+  },
+  {
+   "fieldname": "sb_advanced_config",
    "fieldtype": "Section Break",
    "label": "Advanced / Custom Configuration (fallback)",
    "collapsible": 1,
-   "description": "For the 10 config types not yet built as their own structured section (Date & Time, Device Basic Config, Function Key Config, Enrollment Options, Reader Parameters, Finger Reader Parameters, Palm Reader Parameters, Door Features, System Timers, FTP Server) \u2014 add their exact fields here once available; raw JSON works for any of them in the meantime."
+   "description": "For anything not covered by a structured section above: Palm Reader Parameter (config-id 7, intentionally not built), ARC DC200's reader-group model, or any edge-case field."
   },
   {
    "fieldname": "advanced_config_id",
    "fieldtype": "Select",
    "label": "Configuration Type",
-   "in_list_view": 0,
-   "options": "1 - Date & Time\n2 - Device Basic Config\n3 - Function Key Config\n4 - Enrollment Options\n5 - Reader Parameters\n6 - Finger Reader Parameters\n7 - Palm Reader Parameters\n8 - Door Features\n9 - System Timers\n11 - FTP Server"
+   "options": "1 - Date & Time\n2 - Device Basic Config\n3 - Function Key Config\n4 - Enrollment Option\n5 - Reader Parameters\n6 - Finger Reader Parameters\n7 - Palm Reader Parameters\n8 - Door Features\n9 - System Timers\n11 - FTP Server\n12 - Face Parameters"
   },
   {
    "fieldname": "advanced_config_json",
