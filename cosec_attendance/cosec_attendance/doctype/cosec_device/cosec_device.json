@@ -8,6 +8,11 @@
  "track_changes": 1,
  "fields": [
   {
+   "fieldname": "tab_identity",
+   "fieldtype": "Tab Break",
+   "label": "Identity & Connection"
+  },
+  {
    "fieldname": "serial_no",
    "fieldtype": "Data",
    "label": "Serial No (MAC, no colons)",
@@ -66,6 +71,13 @@
    "label": "IP Address"
   },
   {
+   "fieldname": "mac_address",
+   "fieldtype": "Data",
+   "label": "MAC Address",
+   "read_only": 1,
+   "description": "Auto-derived from Serial No, colon-formatted for display."
+  },
+  {
    "fieldname": "poll_interval",
    "fieldtype": "Int",
    "label": "Poll Interval (sec)",
@@ -107,10 +119,9 @@
    "options": "Enterprise Group"
   },
   {
-   "fieldname": "sb_cfg1_datetime",
-   "fieldtype": "Section Break",
-   "label": "Date & Time (config-id 1)",
-   "collapsible": 1
+   "fieldname": "tab_cfg1",
+   "fieldtype": "Tab Break",
+   "label": "Date & Time"
   },
   {
    "fieldname": "dt_sync_with_server",
@@ -162,7 +173,8 @@
   {
    "fieldname": "sb_cfg1_display",
    "fieldtype": "Section Break",
-   "label": "Display & Zone"
+   "label": "Display & Zone",
+   "collapsible": 1
   },
   {
    "fieldname": "dt_time_format",
@@ -224,7 +236,8 @@
    "fieldname": "sb_cfg1_dst_fwd",
    "fieldtype": "Section Break",
    "label": "Forward Clock",
-   "depends_on": "eval:doc.dt_dst_enable!='0 - Disable'"
+   "depends_on": "eval:doc.dt_dst_enable!='0 - Disable'",
+   "collapsible": 1
   },
   {
    "fieldname": "fwd_month",
@@ -267,7 +280,8 @@
    "fieldname": "sb_cfg1_dst_rev",
    "fieldtype": "Section Break",
    "label": "Reverse Clock",
-   "depends_on": "eval:doc.dt_dst_enable!='0 - Disable'"
+   "depends_on": "eval:doc.dt_dst_enable!='0 - Disable'",
+   "collapsible": 1
   },
   {
    "fieldname": "rev_month",
@@ -309,7 +323,8 @@
   {
    "fieldname": "sb_cfg1_dst_duration",
    "fieldtype": "Section Break",
-   "depends_on": "eval:doc.dt_dst_enable!='0 - Disable'"
+   "depends_on": "eval:doc.dt_dst_enable!='0 - Disable'",
+   "collapsible": 1
   },
   {
    "fieldname": "dst_duration_hh",
@@ -322,11 +337,9 @@
    "label": "Clock Shift Duration - Minutes (0-59)"
   },
   {
-   "fieldname": "sb_cfg2_basic",
-   "fieldtype": "Section Break",
-   "label": "Device Basic Configuration (config-id 2)",
-   "collapsible": 1,
-   "description": "Display name uses the Device Name / Location field above."
+   "fieldname": "tab_cfg2",
+   "fieldtype": "Tab Break",
+   "label": "Device Basic Config"
   },
   {
    "fieldname": "basic_app",
@@ -429,11 +442,9 @@
    "label": "Enable Manual Door Mode Selection"
   },
   {
-   "fieldname": "sb_cfg3_fkey",
-   "fieldtype": "Section Break",
-   "label": "Function Key Configuration (config-id 3)",
-   "collapsible": 1,
-   "description": "Not applicable for ARGO FACE, VEGA, PATH V2, ARGO, ARC DC200."
+   "fieldname": "tab_cfg3",
+   "fieldtype": "Tab Break",
+   "label": "Function Key Config"
   },
   {
    "fieldname": "fkey_f1",
@@ -464,10 +475,9 @@
    "options": "0 - None\n1 - Official Work IN\n2 - Official Work OUT\n3 - Short Leave IN\n4 - Short Leave OUT\n5 - Regular IN\n6 - Regular OUT\n7 - Break End\n8 - Break Start\n9 - Overtime IN\n10 - Overtime OUT"
   },
   {
-   "fieldname": "sb_cfg4_enroll",
-   "fieldtype": "Section Break",
-   "label": "Enrollment Option (config-id 4)",
-   "collapsible": 1
+   "fieldname": "tab_cfg4",
+   "fieldtype": "Tab Break",
+   "label": "Enrollment Options"
   },
   {
    "fieldname": "enroll_on_device",
@@ -493,7 +503,8 @@
   {
    "fieldname": "sb_cfg4_counts",
    "fieldtype": "Section Break",
-   "label": "Enrollment Counts (per cycle)"
+   "label": "Enrollment Counts (per cycle)",
+   "collapsible": 1
   },
   {
    "fieldname": "enroll_finger_count",
@@ -517,7 +528,8 @@
   {
    "fieldname": "sb_cfg4_mode",
    "fieldtype": "Section Break",
-   "label": "Enrollment Mode"
+   "label": "Enrollment Mode",
+   "collapsible": 1
   },
   {
    "fieldname": "enroll_mode",
@@ -532,11 +544,9 @@
    "description": "PVR Door only; not applicable to other device types."
   },
   {
-   "fieldname": "sb_cfg5_reader",
-   "fieldtype": "Section Break",
-   "label": "Reader Parameters (config-id 5)",
-   "collapsible": 1,
-   "description": "Direct-door devices only. ARC DC200's separate reader-group model (rs-485/wiegand/OSDP per reader group) isn't built as its own section \u2014 use Push Custom Configuration for that."
+   "fieldname": "tab_cfg5",
+   "fieldtype": "Tab Break",
+   "label": "Reader Parameters"
   },
   {
    "fieldname": "reader1",
@@ -563,7 +573,8 @@
   {
    "fieldname": "sb_cfg5_mode",
    "fieldtype": "Section Break",
-   "label": "Access Modes"
+   "label": "Access Modes",
+   "collapsible": 1
   },
   {
    "fieldname": "door_access_mode",
@@ -595,7 +606,8 @@
   },
   {
    "fieldname": "sb_cfg5_misc",
-   "fieldtype": "Section Break"
+   "fieldtype": "Section Break",
+   "collapsible": 1
   },
   {
    "fieldname": "tag_re_detect_delay",
@@ -603,10 +615,9 @@
    "label": "Tag Re-Detection Delay (0-3600 sec, default 600)"
   },
   {
-   "fieldname": "sb_cfg6_finger",
-   "fieldtype": "Section Break",
-   "label": "Finger Reader Parameter (config-id 6)",
-   "collapsible": 1
+   "fieldname": "tab_cfg6",
+   "fieldtype": "Tab Break",
+   "label": "Finger Reader Parameters"
   },
   {
    "fieldname": "finger_security",
@@ -643,10 +654,9 @@
    "options": "0 - Weak\n1 - Moderate\n2 - Strong\n3 - Strongest"
   },
   {
-   "fieldname": "sb_cfg8_door",
-   "fieldtype": "Section Break",
-   "label": "Door Features (config-id 8)",
-   "collapsible": 1
+   "fieldname": "tab_cfg8",
+   "fieldtype": "Tab Break",
+   "label": "Door Features"
   },
   {
    "fieldname": "allow_exit_when_locked",
@@ -697,7 +707,8 @@
   },
   {
    "fieldname": "sb_cfg8_aux",
-   "fieldtype": "Section Break"
+   "fieldtype": "Section Break",
+   "collapsible": 1
   },
   {
    "fieldname": "aux_output_enable",
@@ -733,10 +744,9 @@
    "options": "COSEC Greeting Message"
   },
   {
-   "fieldname": "sb_cfg9_timers",
-   "fieldtype": "Section Break",
-   "label": "System Timers (config-id 9)",
-   "collapsible": 1
+   "fieldname": "tab_cfg9",
+   "fieldtype": "Tab Break",
+   "label": "System Timers"
   },
   {
    "fieldname": "alarm_ack_timer",
@@ -774,10 +784,9 @@
    "label": "Auto Relock Delay (1-65535 sec)"
   },
   {
-   "fieldname": "sb_cfg11_ftp",
-   "fieldtype": "Section Break",
-   "label": "FTP Server (config-id 11)",
-   "collapsible": 1
+   "fieldname": "tab_cfg11",
+   "fieldtype": "Tab Break",
+   "label": "FTP Server"
   },
   {
    "fieldname": "ftp_auto_upgrade",
@@ -811,10 +820,9 @@
    "options": "0 - By Firmware Version\n1 - By Firmware Time"
   },
   {
-   "fieldname": "sb_cfg12_face",
-   "fieldtype": "Section Break",
-   "label": "Face Parameters (config-id 12 \u2014 ARGO FACE only)",
-   "collapsible": 1
+   "fieldname": "tab_cfg12",
+   "fieldtype": "Tab Break",
+   "label": "Face Parameters"
   },
   {
    "fieldname": "capturing_mode",
@@ -840,7 +848,8 @@
   },
   {
    "fieldname": "sb_cfg12_face2",
-   "fieldtype": "Section Break"
+   "fieldtype": "Section Break",
+   "collapsible": 1
   },
   {
    "fieldname": "identification_timeout",
@@ -905,11 +914,9 @@
    "label": "Allow Access via QR Code"
   },
   {
-   "fieldname": "sb_advanced_config",
-   "fieldtype": "Section Break",
-   "label": "Advanced / Custom Configuration (fallback)",
-   "collapsible": 1,
-   "description": "For anything not covered by a structured section above: Palm Reader Parameter (config-id 7, intentionally not built), ARC DC200's reader-group model, or any edge-case field."
+   "fieldname": "tab_advanced",
+   "fieldtype": "Tab Break",
+   "label": "Advanced / Custom Config"
   },
   {
    "fieldname": "advanced_config_id",

@@ -39,6 +39,7 @@ needed.
 import json
 
 import frappe
+from frappe.model.naming import make_autoname
 from werkzeug.wrappers import Response
 
 DEVICE_TYPE_ARGO_FACE = "8"
@@ -98,13 +99,27 @@ def _respond(pairs: dict, use_xml: bool) -> Response:
 	return _text(" ".join(f"{k}={v}" for k, v in pairs.items()))
 
 
+def _format_mac(serial_no: str) -> str:
+	"""Serial No is the device's MAC address with no colons (per the
+	manual). Format it properly for display, e.g. 001B09156024 ->
+	00:1B:09:15:60:24. Falls back to the raw value if it isn't a clean
+	12-hex-char MAC (defensive -- some devices might send something else)."""
+	clean = serial_no.upper()
+	if len(clean) == 12 and all(c in "0123456789ABCDEF" for c in clean):
+		return ":".join(clean[i:i + 2] for i in range(0, 12, 2))
+	return serial_no
+
+
 def _get_or_create_device(serial_no: str, device_type: str) -> "frappe.model.document.Document":
 	if frappe.db.exists("COSEC Device", serial_no):
 		device = frappe.get_doc("COSEC Device", serial_no)
 	else:
 		device = frappe.new_doc("COSEC Device")
 		device.serial_no = serial_no
-		device.device_name = serial_no
+		# device_name is NOT the serial number -- give it a simple,
+		# genuinely auto-generated default (via Frappe's own naming
+		# counter) that stays fully free-text editable afterward.
+		device.device_name = make_autoname("Device-.###")
 		device.insert(ignore_permissions=True)
 
 	options = device.meta.get_field("device_type").options.split("\n")
@@ -125,6 +140,7 @@ def _get_or_create_device(serial_no: str, device_type: str) -> "frappe.model.doc
 			"response_format": response_format_value,
 			"status": "Online",
 			"last_seen": frappe.utils.now(),
+			"mac_address": _format_mac(serial_no),
 		},
 		update_modified=False,
 	)

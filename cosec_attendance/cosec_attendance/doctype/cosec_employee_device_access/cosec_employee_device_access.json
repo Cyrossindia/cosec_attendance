@@ -10,6 +10,11 @@
  "title_field": "employee",
  "fields": [
   {
+   "fieldname": "tab_identity",
+   "fieldtype": "Tab Break",
+   "label": "Identity"
+  },
+  {
    "fieldname": "employee",
    "fieldtype": "Link",
    "label": "Employee",
@@ -32,18 +37,6 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "cred_type",
-   "fieldtype": "Select",
-   "label": "Credential Type",
-   "default": "3 - Fingerprint",
-   "in_list_view": 1,
-   "options": "1 - Read-Only Card\n2 - Smart Card\n3 - Fingerprint\n4 - Palm\n6 - Face"
-  },
-  {
-   "fieldname": "section_break_eda_status",
-   "fieldtype": "Section Break"
-  },
-  {
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
@@ -64,10 +57,9 @@
    "description": "Auto-generated on first 'Push User to Device' if left blank. Must be unique per device."
   },
   {
-   "fieldname": "section_break_userconfig",
-   "fieldtype": "Section Break",
-   "label": "User Configuration Parameters (config-id 10)",
-   "description": "Structured fields matching the manual's User Configuration table exactly. Leave the Advanced JSON Override below blank to use these; fill it in to override/extend them for anything not yet covered here."
+   "fieldname": "tab_userconfig",
+   "fieldtype": "Tab Break",
+   "label": "User Configuration"
   },
   {
    "fieldname": "vip",
@@ -182,11 +174,17 @@
    "description": "Optional. Any keys here are merged on top of the structured fields above when pushed \u2014 use this for parameters not yet exposed as their own field, or to override a structured value for a one-off push."
   },
   {
-   "fieldname": "sb_cmd_enroll",
-   "fieldtype": "Section Break",
-   "label": "Enroll Credential Parameters (cmd-id 1)",
-   "collapsible": 1,
-   "description": "cred_type above (in the main section) is used for Enroll \u2014 it has its own value set (Read-Only Card / Smart Card / Finger / Palm / Face) distinct from the simpler set used by Delete/Get/Set/Delete All/Get Count below."
+   "fieldname": "tab_cmd_enroll",
+   "fieldtype": "Tab Break",
+   "label": "Enroll Credential"
+  },
+  {
+   "fieldname": "cred_type",
+   "fieldtype": "Select",
+   "label": "Credential Type",
+   "default": "3 - Fingerprint",
+   "in_list_view": 1,
+   "options": "1 - Read-Only Card\n2 - Smart Card\n3 - Fingerprint\n4 - Palm\n6 - Face"
   },
   {
    "fieldname": "enroll_finger_count",
@@ -346,11 +344,9 @@
    "label": "Medical History (15 chars)"
   },
   {
-   "fieldname": "sb_cmd_simple_credtype",
-   "fieldtype": "Section Break",
-   "label": "Delete / Get / Set / Delete All / Get Count \u2014 Credential Type",
-   "collapsible": 1,
-   "description": "This simpler credential-type set (Card/Finger/Palm/Face) is used by every command below except Enroll."
+   "fieldname": "tab_cmd_simple",
+   "fieldtype": "Tab Break",
+   "label": "Delete / Get Count / Delete All"
   },
   {
    "fieldname": "simple_cred_type",
@@ -360,10 +356,9 @@
    "options": "1 - Card\n2 - Finger\n3 - Palm\n4 - Face"
   },
   {
-   "fieldname": "sb_cmd_get",
-   "fieldtype": "Section Break",
-   "label": "Get Credential Parameters (cmd-id 3)",
-   "collapsible": 1
+   "fieldname": "tab_cmd_get",
+   "fieldtype": "Tab Break",
+   "label": "Get Credential"
   },
   {
    "fieldname": "get_credential_index",
@@ -389,10 +384,9 @@
    "options": "0 - Text\n1 - XML"
   },
   {
-   "fieldname": "sb_cmd_set",
-   "fieldtype": "Section Break",
-   "label": "Set Credential Parameters (cmd-id 4)",
-   "collapsible": 1
+   "fieldname": "tab_cmd_set",
+   "fieldtype": "Tab Break",
+   "label": "Set Credential"
   },
   {
    "fieldname": "set_finger_count",
@@ -444,10 +438,9 @@
    "label": "Template/Image Data (base64, data-1)"
   },
   {
-   "fieldname": "sb_cmd_photo",
-   "fieldtype": "Section Break",
-   "label": "Get/Set User Photo Parameters (cmd-id 8/9)",
-   "collapsible": 1
+   "fieldname": "tab_cmd_photo",
+   "fieldtype": "Tab Break",
+   "label": "Get/Set User Photo"
   },
   {
    "fieldname": "photo_format",
@@ -462,10 +455,9 @@
    "label": "Photo Data (base64, for Set User Photo)"
   },
   {
-   "fieldname": "section_break_eda_links",
-   "fieldtype": "Section Break",
-   "label": "Related Queue Entries",
-   "collapsible": 1
+   "fieldname": "tab_queue_links",
+   "fieldtype": "Tab Break",
+   "label": "Related Queue Entries"
   },
   {
    "fieldname": "last_config_queue",
