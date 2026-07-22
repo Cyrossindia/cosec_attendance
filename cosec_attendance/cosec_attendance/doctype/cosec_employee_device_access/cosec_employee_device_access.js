@@ -25,20 +25,24 @@ frappe.ui.form.on("COSEC Employee Device Access", {
 			}
 		}
 
-		// --- Push Config: its own separate, top-level action ---
-		if (["Not Enrolled", "User Push Queued"].includes(frm.doc.status)) {
-			call_button("Push User to Device", "push_user_to_device", "Queuing User Configuration...");
-		}
+		// --- Add User / Update User: ALWAYS available, not gated by
+		//     status — any change to the User Configuration fields
+		//     (VIP, PIN, cards, validity, etc.) can be re-pushed to the
+		//     device at any time by clicking this again. Label switches
+		//     from "Add User" to "Update User" once it's been pushed at
+		//     least once before. ---
+		const already_pushed = !["Not Enrolled"].includes(frm.doc.status);
+		call_button(
+			already_pushed ? "Update User" : "Add User",
+			"push_user_to_device",
+			already_pushed ? "Re-pushing updated User Configuration..." : "Queuing User Configuration..."
+		);
 
-		// --- Enroll: its own separate, top-level action ---
-		if (["User Pushed", "Enroll Queued"].includes(frm.doc.status)) {
-			call_button("Enroll Credential", "enroll_credential", "Queuing Enroll Credential command...");
-		}
+		// --- Enroll User: also always available (not gated), so it can
+		//     be used to (re-)enroll a credential any time. ---
+		call_button("Enroll User", "enroll_credential", "Queuing Enroll Credential command...");
 
-		// --- Commands: every other per-user command, grouped together,
-		//     available any time (not gated by the provisioning status,
-		//     since these are ad-hoc actions rather than steps in the
-		//     linear push -> enroll flow) ---
+		// --- Commands: every other per-user command, grouped together ---
 		if (frm.doc.status === "Enrolled") {
 			call_button(
 				"Delete Credential", "delete_credential",

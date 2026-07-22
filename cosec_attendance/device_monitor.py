@@ -41,7 +41,7 @@ def mark_stale_devices_offline():
 		last_seen_dt = frappe.utils.get_datetime(device.last_seen)
 		elapsed = (now - last_seen_dt).total_seconds()
 		if elapsed > threshold_seconds:
-			frappe.db.set_value("COSEC Device", device.name, "status", "Offline")
+			frappe.db.set_value("COSEC Device", device.name, "status", "Offline", update_modified=False)
 			changed += 1
 
 	if changed:

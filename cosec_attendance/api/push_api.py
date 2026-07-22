@@ -109,14 +109,27 @@ def _get_or_create_device(serial_no: str, device_type: str) -> "frappe.model.doc
 
 	options = device.meta.get_field("device_type").options.split("\n")
 	matching = [o for o in options if o.startswith(f"{device_type} -")]
-	if matching:
-		device.device_type = matching[0]
-	device.status = "Online"
-	device.last_seen = frappe.utils.now()
-	if device_type == DEVICE_TYPE_ARGO_FACE:
-		device.response_format = "XML (1)"
-	device.save(ignore_permissions=True)
+	device_type_value = matching[0] if matching else device.device_type
+	response_format_value = "XML (1)" if device_type == DEVICE_TYPE_ARGO_FACE else device.response_format
+
+	# Use targeted, update_modified=False updates instead of a full
+	# doc.save() -- this runs on nearly every login/poll/dispatch call
+	# (every few seconds while a device is online), and a normal save()
+	# bumps the record's `modified` timestamp every time, which causes
+	# "document has been modified" save conflicts for anyone with the
+	# COSEC Device form open in Desk trying to edit its config fields.
+	frappe.db.set_value(
+		"COSEC Device", serial_no,
+		{
+			"device_type": device_type_value,
+			"response_format": response_format_value,
+			"status": "Online",
+			"last_seen": frappe.utils.now(),
+		},
+		update_modified=False,
+	)
 	frappe.db.commit()
+	device.reload()
 	return device
 
 
@@ -183,8 +196,11 @@ def poll():
 	serial_no = args.get("serial-no")
 
 	if frappe.db.exists("COSEC Device", serial_no):
-		frappe.db.set_value("COSEC Device", serial_no, "last_seen", frappe.utils.now())
-		frappe.db.set_value("COSEC Device", serial_no, "status", "Online")
+		frappe.db.set_value(
+			"COSEC Device", serial_no,
+			{"last_seen": frappe.utils.now(), "status": "Online"},
+			update_modified=False,
+		)
 		device = frappe.get_doc("COSEC Device", serial_no)
 	else:
 		device = _get_or_create_device(serial_no, args.get("device-type", "0"))

@@ -323,7 +323,12 @@ def push_user_to_device(access_doc):
 	config_row.parameters = frappe.as_json(params)
 	config_row.insert(ignore_permissions=True)
 
-	access_doc.status = "User Push Queued"
+	# Only reset status back to "User Push Queued" the first time -- if
+	# this employee is already Enrolled (or further along), re-pushing an
+	# updated config (e.g. after changing a field) shouldn't blow away
+	# that state and hide the Enrolled-only actions like Delete Credential.
+	if access_doc.status == "Not Enrolled":
+		access_doc.status = "User Push Queued"
 	access_doc.last_config_queue = config_row.name
 	access_doc.save(ignore_permissions=True)
 	frappe.db.commit()
@@ -413,7 +418,16 @@ def set_credential(access_doc):
 
 
 def delete_all_credentials(access_doc):
-	return _queue_user_command(access_doc, "5 - Delete All Credentials")
+	"""Removes every credential (finger/palm/card/face) for this employee
+	on this device -- functionally equivalent to un-enrolling entirely, so
+	reset status back to 'Not Enrolled' the same way delete_user does,
+	rather than relying on a queue-status confirmation that some devices
+	never send."""
+	result = _queue_user_command(access_doc, "5 - Delete All Credentials")
+	access_doc.status = "Not Enrolled"
+	access_doc.save(ignore_permissions=True)
+	frappe.db.commit()
+	return result
 
 
 def get_credential_count(access_doc):
@@ -421,7 +435,17 @@ def get_credential_count(access_doc):
 
 
 def delete_user(access_doc):
-	return _queue_user_command(access_doc, "7 - Delete User")
+	"""Removes the employee entirely from the device. Reset status back to
+	'Not Enrolled' -- without this, the employee's Employee Device Access
+	record would keep showing a stale 'Enrolled' (or similar) status even
+	though the user genuinely no longer exists on the device, and the
+	Add/Update User button would misleadingly keep saying 'Update User'
+	instead of correctly reverting to 'Add User'."""
+	result = _queue_user_command(access_doc, "7 - Delete User")
+	access_doc.status = "Not Enrolled"
+	access_doc.save(ignore_permissions=True)
+	frappe.db.commit()
+	return result
 
 
 def get_user_photo(access_doc):
