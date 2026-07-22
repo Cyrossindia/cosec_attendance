@@ -9,6 +9,7 @@ for the same employee/device means creating multiple Employee Device
 Access rows (one per finger-no) — a "bulk enroll N fingers" convenience
 button is a reasonable follow-up but not built yet.
 """
+import json
 import random
 
 import frappe
@@ -24,7 +25,7 @@ def _next_ref_user_id():
 	frappe.throw("Could not generate a unique ref-user-id after 20 attempts.")
 
 
-def enable_face_recognition(device_doc, capturing_mode=1):
+def enable_face_recognition(device_doc):
 	"""Queues config-id 12 (Face Parameters) — a DEVICE-level setting, not
 	per-employee, that turns the face-recognition subsystem on at all.
 	This is separate from (and in addition to) config-id 10's per-user
@@ -36,14 +37,63 @@ def enable_face_recognition(device_doc, capturing_mode=1):
 	NOTE the polarity here is the OPPOSITE of config-id 10's enable-fr:
 	  config-id 10 (per-user):   0 = Enable, 1 = Disable
 	  config-id 12 (per-device): 0 = Disable, 1 = Enable
+
+	Builds the payload from COSEC Device's structured Face Parameters
+	fields, matching the manual's field table exactly.
 	"""
+	params = {
+		"enable-fr": 1,
+		"capturing-mode": (device_doc.capturing_mode or "1 - Free Scan").split(" - ")[0],
+	}
+	if device_doc.enable_free_scan_timeout:
+		params["enable-free-scan-timeout"] = 1
+		if device_doc.free_scan_timeout:
+			params["free-scan-timeout"] = device_doc.free_scan_timeout
+	if device_doc.identification_timeout:
+		params["identification-timeout"] = device_doc.identification_timeout
+	if device_doc.face_matching_score is not None and device_doc.face_matching_score != 0:
+		params["face-matching-score"] = device_doc.face_matching_score
+	if device_doc.threshold_for_face_detection:
+		params["threshold-for-face-detection"] = device_doc.threshold_for_face_detection
+	if device_doc.minimum_face_size:
+		params["minimum-face-size"] = device_doc.minimum_face_size
+	if device_doc.face_anti_spoofing:
+		params["face-anti-spoofing"] = 1
+		if device_doc.face_anti_spoofing_threshold:
+			params["face-anti-spoofing-threshold"] = device_doc.face_anti_spoofing_threshold
+	if device_doc.unidentified_face_feedback:
+		params["Unidentified-face-feedback"] = 1
+	if device_doc.unidentified_face_event:
+		params["Unidentified-face-event"] = 1
+
 	config_row = frappe.new_doc("COSEC Config Queue")
 	config_row.device = device_doc.name
 	config_row.config_id = "12 - Face Parameters (ARGO FACE only)"
-	config_row.parameters = frappe.as_json({
-		"enable-fr": 1,
-		"capturing-mode": capturing_mode,
-	})
+	config_row.parameters = frappe.as_json(params)
+	config_row.insert(ignore_permissions=True)
+	frappe.db.commit()
+	return config_row.name
+
+
+def push_custom_config(device_doc):
+	"""Fallback for the 10 config types not yet built as their own
+	structured section — reads the raw config_id + JSON fields directly.
+	Kept deliberately simple; add a proper structured section (matching
+	the pattern used for Face Parameters above) once each type's exact
+	field table is available."""
+	if not device_doc.advanced_config_id:
+		frappe.throw("Select a Configuration Type first.")
+	if not device_doc.advanced_config_json:
+		frappe.throw("Parameters (JSON) is empty — add at least one parameter to push.")
+	try:
+		params = json.loads(device_doc.advanced_config_json)
+	except (json.JSONDecodeError, TypeError):
+		frappe.throw("Parameters (JSON) is not valid JSON.")
+
+	config_row = frappe.new_doc("COSEC Config Queue")
+	config_row.device = device_doc.name
+	config_row.config_id = device_doc.advanced_config_id
+	config_row.parameters = frappe.as_json(params)
 	config_row.insert(ignore_permissions=True)
 	frappe.db.commit()
 	return config_row.name
@@ -57,22 +107,59 @@ def push_user_to_device(access_doc):
 	if not access_doc.ref_user_id:
 		access_doc.ref_user_id = _next_ref_user_id()
 
-	config_row = frappe.new_doc("COSEC Config Queue")
-	config_row.device = access_doc.device
-	config_row.config_id = "10 - User Configuration"
-	config_row.parameters = frappe.as_json({
+	# Build the payload from the structured User Configuration fields,
+	# matching the manual's field table exactly (config-id 10).
+	params = {
 		"ref-user-id": access_doc.ref_user_id,
 		"user-id": employee.cosec_user_id,
 		"name": (employee.employee_name or "")[:15],
-		# Per the manual: user-active isn't flagged mandatory, but a user
-		# is very likely inactive-by-default without it -- explicit is safer.
-		"user-active": 1,
-		# IMPORTANT inverted polarity per the manual: 0 = Enable, 1 = Disable.
-		# Needed for an ARGO FACE (or any face-recognition-capable) device;
-		# without this, face recognition may stay disabled for the user
-		# even if the record itself is created.
-		"enable-fr": 0,
-	})
+		"user-active": 1 if access_doc.user_active else 0,
+		"vip": 1 if access_doc.vip else 0,
+		# Inverted polarity per the manual: 0 = Enable, 1 = Disable. The
+		# doctype field is shown the intuitive way round; invert here.
+		"enable-fr": 0 if access_doc.enable_face_recognition else 1,
+	}
+	if access_doc.user_group is not None and access_doc.user_group != 0:
+		params["user-group"] = access_doc.user_group
+	if access_doc.user_pin:
+		params["user-pin"] = access_doc.user_pin
+	if access_doc.by_pass_finger:
+		params["by-pass-finger"] = 1
+	if access_doc.by_pass_palm:
+		params["by-pass-palm"] = 1
+	if access_doc.card_1:
+		params["card-1"] = access_doc.card_1
+	if access_doc.card_2:
+		params["card-2"] = access_doc.card_2
+	if access_doc.validity_enable:
+		params["validity-enable"] = 1
+		if access_doc.validity_date:
+			d = frappe.utils.getdate(access_doc.validity_date)
+			params["validity-date-dd"] = d.day
+			params["validity-date-mm"] = d.month
+			params["validity-date-yyyy"] = d.year
+	if access_doc.dob_enable:
+		params["dob-enable"] = 0  # per manual: 0 = Enable, 1 = Disable (same inverted style as enable-fr)
+		if access_doc.dob:
+			d = frappe.utils.getdate(access_doc.dob)
+			params["dob-dd"] = d.day
+			params["dob-mm"] = d.month
+			params["dob-yyyy"] = d.year
+
+	# Advanced JSON override: any keys here are merged on top, letting you
+	# override a structured value or add a parameter not yet exposed as
+	# its own field.
+	if access_doc.advanced_parameters_json:
+		try:
+			override = json.loads(access_doc.advanced_parameters_json)
+			params.update(override)
+		except (json.JSONDecodeError, TypeError):
+			frappe.throw("Advanced Parameters (JSON) is not valid JSON — fix or clear it before pushing.")
+
+	config_row = frappe.new_doc("COSEC Config Queue")
+	config_row.device = access_doc.device
+	config_row.config_id = "10 - User Configuration"
+	config_row.parameters = frappe.as_json(params)
 	config_row.insert(ignore_permissions=True)
 
 	access_doc.status = "User Push Queued"

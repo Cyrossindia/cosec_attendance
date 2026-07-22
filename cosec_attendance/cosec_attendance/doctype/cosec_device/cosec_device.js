@@ -14,5 +14,16 @@ frappe.ui.form.on("COSEC Device", {
 				});
 			});
 		}
+		if (!frm.is_new()) {
+			frm.add_custom_button(__("Push Custom Configuration"), () => {
+				frappe.call({
+					method: "push_custom_config",
+					doc: frm.doc,
+					freeze: true,
+					freeze_message: __("Queuing custom configuration..."),
+					callback: () => frm.reload_doc(),
+				});
+			}, __("Advanced"));
+		}
 	},
 });

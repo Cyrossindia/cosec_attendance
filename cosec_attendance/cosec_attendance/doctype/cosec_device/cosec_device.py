@@ -11,3 +11,9 @@ class COSECDevice(Document):
 		from cosec_attendance.device_provisioning import enable_face_recognition
 
 		return enable_face_recognition(self)
+
+	@frappe.whitelist()
+	def push_custom_config(self):
+		from cosec_attendance.device_provisioning import push_custom_config
+
+		return push_custom_config(self)

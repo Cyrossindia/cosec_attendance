@@ -105,6 +105,120 @@
    "fieldtype": "Link",
    "label": "Branch / Site",
    "options": "Enterprise Group"
+  },
+  {
+   "fieldname": "section_break_face_params",
+   "fieldtype": "Section Break",
+   "label": "Face Parameters (config-id 12 \u2014 ARGO FACE only)",
+   "collapsible": 1,
+   "depends_on": "eval:doc.device_type && doc.device_type.startsWith('8 -')"
+  },
+  {
+   "fieldname": "capturing_mode",
+   "fieldtype": "Select",
+   "label": "Capturing Mode",
+   "default": "1 - Free Scan",
+   "options": "0 - Tap & Go\n1 - Free Scan"
+  },
+  {
+   "fieldname": "column_break_face1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "enable_free_scan_timeout",
+   "fieldtype": "Check",
+   "label": "Enable Free Scan Timeout",
+   "default": "0"
+  },
+  {
+   "fieldname": "free_scan_timeout",
+   "fieldtype": "Int",
+   "label": "Free Scan Timeout (5-999 sec)",
+   "depends_on": "eval:doc.enable_free_scan_timeout==1"
+  },
+  {
+   "fieldname": "section_break_face2",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "identification_timeout",
+   "fieldtype": "Int",
+   "label": "Identification Timeout (1-99 sec)"
+  },
+  {
+   "fieldname": "face_matching_score",
+   "fieldtype": "Float",
+   "label": "Face Matching Score (%)",
+   "precision": "2"
+  },
+  {
+   "fieldname": "column_break_face2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "threshold_for_face_detection",
+   "fieldtype": "Int",
+   "label": "Threshold for Face Detection (%)"
+  },
+  {
+   "fieldname": "minimum_face_size",
+   "fieldtype": "Int",
+   "label": "Minimum Face Size (%)"
+  },
+  {
+   "fieldname": "section_break_face3",
+   "fieldtype": "Section Break",
+   "label": "Anti-Spoofing & Feedback",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "face_anti_spoofing",
+   "fieldtype": "Check",
+   "label": "Enable Face Anti-Spoofing",
+   "default": "0"
+  },
+  {
+   "fieldname": "face_anti_spoofing_threshold",
+   "fieldtype": "Float",
+   "label": "Anti-Spoofing Threshold (%)",
+   "precision": "2",
+   "depends_on": "eval:doc.face_anti_spoofing==1"
+  },
+  {
+   "fieldname": "column_break_face3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "unidentified_face_feedback",
+   "fieldtype": "Check",
+   "label": "Show Feedback for Unidentified Face",
+   "default": "0"
+  },
+  {
+   "fieldname": "unidentified_face_event",
+   "fieldtype": "Check",
+   "label": "Generate Unidentified Face Event",
+   "default": "0"
+  },
+  {
+   "fieldname": "section_break_advanced_config",
+   "fieldtype": "Section Break",
+   "label": "Advanced / Custom Configuration (fallback)",
+   "collapsible": 1,
+   "description": "For the 10 config types not yet built as their own structured section (Date & Time, Device Basic Config, Function Key Config, Enrollment Options, Reader Parameters, Finger Reader Parameters, Palm Reader Parameters, Door Features, System Timers, FTP Server) \u2014 add their exact fields here once available; raw JSON works for any of them in the meantime."
+  },
+  {
+   "fieldname": "advanced_config_id",
+   "fieldtype": "Select",
+   "label": "Configuration Type",
+   "in_list_view": 0,
+   "options": "1 - Date & Time\n2 - Device Basic Config\n3 - Function Key Config\n4 - Enrollment Options\n5 - Reader Parameters\n6 - Finger Reader Parameters\n7 - Palm Reader Parameters\n8 - Door Features\n9 - System Timers\n11 - FTP Server"
+  },
+  {
+   "fieldname": "advanced_config_json",
+   "fieldtype": "Code",
+   "label": "Parameters (JSON)",
+   "options": "JSON"
   }
  ],
  "permissions": [
