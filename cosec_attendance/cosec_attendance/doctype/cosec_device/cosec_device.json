@@ -136,7 +136,7 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "dt_date",
+   "fieldname": "dt_day",
    "fieldtype": "Int",
    "label": "Date (1-31)",
    "depends_on": "eval:doc.dt_sync_with_server==0"

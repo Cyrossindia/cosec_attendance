@@ -46,7 +46,7 @@ def push_date_time_config(device_doc):
 		}
 	else:
 		params = {}
-		for fieldname, key in (("dt_year", "year"), ("dt_month", "month"), ("dt_date", "date"),
+		for fieldname, key in (("dt_year", "year"), ("dt_month", "month"), ("dt_day", "date"),
 		                        ("dt_hour", "hour"), ("dt_minute", "minute"), ("dt_second", "second")):
 			val = device_doc.get(fieldname)
 			if val:
