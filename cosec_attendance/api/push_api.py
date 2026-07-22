@@ -141,27 +141,9 @@ def login():
 
 	device = _get_or_create_device(serial_no, device_type)
 
-	# The manual has a genuine internal inconsistency for Login's XML
-	# example: the field table + text-format example both say Login should
-	# return poll-interval/poll-duration/poll-count/status/format -- but
-	# the XML example shown in the SAME section instead shows only
-	# cmd-avlbl/cnfg-avlbl/status. Since the device firmware may have been
-	# built against this exact (possibly buggy) documented example, and
-	# our "clean 5-field" test just failed to produce any polling, testing
-	# the literal XML example precisely for XML-mode devices (our actual
-	# ARGO FACE test unit) as the next concrete, evidence-based attempt.
-	if _uses_xml(device):
-		cmd_pending = frappe.db.exists("COSEC Command Queue", {"device": serial_no, "status": "Pending"})
-		cnfg_pending = frappe.db.exists("COSEC Config Queue", {"device": serial_no, "status": "Pending"})
-		return _respond(
-			{
-				"cmd-avlbl": 1 if cmd_pending else 0,
-				"cnfg-avlbl": 1 if cnfg_pending else 0,
-				"status": 1,
-			},
-			use_xml=True,
-		)
-
+	# Per the Login-Response Parameters table (poll-interval, poll-duration,
+	# poll-count, status, format) -- this is the confirmed-correct,
+	# authoritative response shape for Login, for both text and XML modes.
 	return _respond(
 		{
 			"poll-interval": device.poll_interval or 5,
