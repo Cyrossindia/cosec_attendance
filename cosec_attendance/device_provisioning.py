@@ -555,6 +555,13 @@ def get_credential(employee_doc, device, cred_type):
 	index_key = index_field_map.get(cred_type_number, "finger-no")
 	params = {"cred-type": int(cred_type_number), index_key: 0}  # 0 = all
 
+	# CRITICAL per the manual: "For Face Credentials only format=1 (xml) is
+	# supported... if argument is not passed or is plain text, then
+	# failure response will be sent." Confirmed via live testing --
+	# omitting this caused an explicit status=0 failure from the device.
+	if cred_type_number == "4":
+		params["format"] = 1
+
 	command_row = frappe.new_doc("COSEC Command Queue")
 	command_row.device = device
 	command_row.cmd_id = "3 - Get Credential"
