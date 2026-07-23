@@ -1,0 +1,72 @@
+{
+ "doctype": "DocType",
+ "name": "COSEC Employee Device Assignment",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 1,
+ "is_submittable": 0,
+ "track_changes": 0,
+ "fields": [
+  {
+   "fieldname": "device",
+   "fieldtype": "Link",
+   "label": "Device",
+   "options": "COSEC Device",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cred_type",
+   "fieldtype": "Select",
+   "label": "Credential Type",
+   "in_list_view": 1,
+   "options": "1 - Read-Only Card\n2 - Smart Card\n3 - Fingerprint\n4 - Palm\n6 - Face"
+  },
+  {
+   "fieldname": "finger_no",
+   "fieldtype": "Int",
+   "label": "Finger/Palm/Face Slot",
+   "default": "1"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "default": "Not Enrolled",
+   "in_list_view": 1,
+   "read_only": 1,
+   "options": "Not Enrolled\nUser Push Queued\nUser Pushed\nEnroll Queued\nEnrolled\nDelete Queued"
+  },
+  {
+   "fieldname": "ref_user_id",
+   "fieldtype": "Data",
+   "label": "Ref User ID on This Device (8-digit)"
+  },
+  {
+   "fieldname": "restrict_access",
+   "fieldtype": "Check",
+   "label": "Restrict Access",
+   "description": "Punch counts for attendance only; door will not open for access."
+  },
+  {
+   "fieldname": "restrict_attendance",
+   "fieldtype": "Check",
+   "label": "Restrict Attendance",
+   "description": "Punch opens the door for access but isn't considered for attendance."
+  },
+  {
+   "fieldname": "last_config_queue",
+   "fieldtype": "Link",
+   "label": "Last Config Queue Entry",
+   "options": "COSEC Config Queue",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_command_queue",
+   "fieldtype": "Link",
+   "label": "Last Command Queue Entry",
+   "options": "COSEC Command Queue",
+   "read_only": 1
+  }
+ ]
+}
