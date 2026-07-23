@@ -361,6 +361,17 @@ def _store_credential_from_response(command_row, extra: dict):
 	cred.last_synced = frappe.utils.now()
 	cred.insert(ignore_permissions=True)
 
+	# Auto-populate Card 1 / Card 2 on the employee when a Card or Smart
+	# Card credential was just enrolled -- fills Card 1 first, then Card 2
+	# on a subsequent card enrollment, rather than requiring manual entry.
+	cred_type_number = str(params.get("cred-type", ""))
+	if cred_type_number in ("1", "2"):
+		card_value = extra.get("card-1") or extra.get("card-no") or extra.get("data-1")
+		if card_value:
+			current_card_1 = frappe.db.get_value("COSEC Employee", employee, "card_1")
+			target_field = "card_1" if not current_card_1 else "card_2"
+			frappe.db.set_value("COSEC Employee", employee, target_field, card_value, update_modified=False)
+
 
 # ---------------------------------------------------------------------------
 # 4. Get Configuration / Update Configuration
@@ -489,6 +500,44 @@ def setevent():
 
 	event.insert(ignore_permissions=True)
 	frappe.db.commit()
+
+	# Gap visibility: track the last seq_no seen per device. A jump of more
+	# than 1 suggests the device may have skipped sending some events
+	# (rather than buffering and resending them) -- surfaced as a plain
+	# field for manual inspection, since we can't force device-side
+	# buffering behavior from the server, only detect a likely gap.
+	if seq_no:
+		try:
+			prev_seq = frappe.db.get_value("COSEC Device", serial_no, "last_seq_no")
+			if prev_seq and str(prev_seq).isdigit() and str(seq_no).isdigit():
+				if int(seq_no) - int(prev_seq) > 1:
+					frappe.db.set_value(
+						"COSEC Device", serial_no, "last_seq_gap_detected",
+						f"Jumped from {prev_seq} to {seq_no} at {frappe.utils.now()}",
+						update_modified=False,
+					)
+			frappe.db.set_value("COSEC Device", serial_no, "last_seq_no", seq_no, update_modified=False)
+		except Exception:
+			pass  # never let gap-tracking break real punch logging
+
+	if employee and evt_id == "101" and event.log_type:
+		# Dedicated raw checkin log (separate from the broader COSEC Device
+		# Event, which also covers alarms/door-status/config-change events)
+		checkin = frappe.new_doc("COSEC Raw Checkin")
+		checkin.employee = employee
+		checkin.device = serial_no
+		checkin.event_datetime = event.event_datetime
+		checkin.log_type = event.log_type
+		checkin.seq_no = seq_no
+		checkin.special_function_code = event.special_function_code
+		checkin.source_device_event = event.name
+		checkin.insert(ignore_permissions=True)
+
+		from cosec_attendance.hr_sync import sync_checkin_to_hr
+		hr_checkin_name = sync_checkin_to_hr(employee, event.event_datetime, event.log_type, serial_no)
+		if hr_checkin_name:
+			checkin.db_set("synced_to_hr", 1, update_modified=False)
+		frappe.db.commit()
 
 	return _text("status=1")
 

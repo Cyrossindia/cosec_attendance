@@ -48,9 +48,10 @@
   },
   {
    "fieldname": "erpnext_employee_id",
-   "fieldtype": "Data",
-   "label": "ERPNext Employee ID (optional, no hard link)",
-   "description": "Free-text reference to core ERPNext Employee.name if the hr app happens to be installed. Kept as plain text \u2014 not a Link field \u2014 so this module has zero dependency on hr."
+   "fieldtype": "Link",
+   "label": "ERPNext Employee",
+   "description": "Real link to core ERPNext Employee (requires hr/hrms app installed).",
+   "options": "Employee"
   },
   {
    "fieldname": "sync_attendance_to_hr",
@@ -302,12 +303,6 @@
    "default": "0"
   },
   {
-   "fieldname": "by_pass_palm",
-   "fieldtype": "Check",
-   "label": "Bypass Palm",
-   "default": "0"
-  },
-  {
    "fieldname": "column_break_uc2",
    "fieldtype": "Column Break"
   },
@@ -356,271 +351,14 @@
    "depends_on": "eval:doc.dob_enable==1"
   },
   {
-   "fieldname": "section_break_uc_advanced",
-   "fieldtype": "Section Break",
-   "label": "Advanced (JSON Override / Fallback)",
-   "collapsible": 1
-  },
-  {
-   "fieldname": "advanced_parameters_json",
-   "fieldtype": "Code",
-   "label": "Advanced Parameters (JSON)",
-   "options": "JSON",
-   "description": "Optional. Any keys here are merged on top of the structured fields above when pushed \u2014 use this for parameters not yet exposed as their own field, or to override a structured value for a one-off push."
-  },
-  {
-   "fieldname": "tab_cmd_enroll",
+   "fieldname": "tab_credentials",
    "fieldtype": "Tab Break",
-   "label": "Enroll Credential"
+   "label": "Credentials"
   },
   {
-   "fieldname": "cred_type",
-   "fieldtype": "Select",
-   "label": "Credential Type",
-   "default": "3 - Fingerprint",
-   "in_list_view": 1,
-   "options": "1 - Read-Only Card\n2 - Smart Card\n3 - Fingerprint\n4 - Palm\n6 - Face"
-  },
-  {
-   "fieldname": "enroll_finger_count",
-   "fieldtype": "Int",
-   "label": "Finger Count to Enroll (1-10)",
-   "default": "1"
-  },
-  {
-   "fieldname": "enroll_card_count",
-   "fieldtype": "Int",
-   "label": "Card Count to Enroll (1-2)",
-   "default": "1"
-  },
-  {
-   "fieldname": "column_break_enrollcmd",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "enroll_palm_count",
-   "fieldtype": "Int",
-   "label": "Palm Count to Enroll (1-10)",
-   "default": "1"
-  },
-  {
-   "fieldname": "enroll_face_count",
-   "fieldtype": "Int",
-   "label": "Face Count to Enroll (1-30)",
-   "default": "1"
-  },
-  {
-   "fieldname": "enroll_format",
-   "fieldtype": "Select",
-   "label": "Response Format",
-   "default": "0 - Text",
-   "options": "0 - Text\n1 - XML",
-   "description": "Must be XML for Face credentials \u2014 text will fail per the manual."
-  },
-  {
-   "fieldname": "sb_cmd_enroll_smartcard",
-   "fieldtype": "Section Break",
-   "label": "Smart Card Write-Back (optional, cred-type = Smart Card only)",
-   "collapsible": 1
-  },
-  {
-   "fieldname": "w_ref_user_id",
-   "fieldtype": "Check",
-   "label": "Write Ref User ID"
-  },
-  {
-   "fieldname": "w_name",
-   "fieldtype": "Check",
-   "label": "Write Name"
-  },
-  {
-   "fieldname": "w_asc",
-   "fieldtype": "Check",
-   "label": "Write ASC"
-  },
-  {
-   "fieldname": "w_fc",
-   "fieldtype": "Check",
-   "label": "Write Function Code"
-  },
-  {
-   "fieldname": "column_break_wflags1",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "w_designation",
-   "fieldtype": "Check",
-   "label": "Write Designation"
-  },
-  {
-   "fieldname": "w_branch",
-   "fieldtype": "Check",
-   "label": "Write Branch"
-  },
-  {
-   "fieldname": "w_department",
-   "fieldtype": "Check",
-   "label": "Write Department"
-  },
-  {
-   "fieldname": "w_bg",
-   "fieldtype": "Check",
-   "label": "Write Blood Group"
-  },
-  {
-   "fieldname": "column_break_wflags2",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "w_contact",
-   "fieldtype": "Check",
-   "label": "Write Contact"
-  },
-  {
-   "fieldname": "w_medical_history",
-   "fieldtype": "Check",
-   "label": "Write Medical History"
-  },
-  {
-   "fieldname": "w_fp_template",
-   "fieldtype": "Select",
-   "label": "Write Finger Template",
-   "options": "0 - No Template\n1 - 1 Finger Template\n2 - 2 Finger Template"
-  },
-  {
-   "fieldname": "w_palm_template",
-   "fieldtype": "Check",
-   "label": "Write Palm Template (PVR Adaptive + Mifare 4k only)"
-  },
-  {
-   "fieldname": "sb_cmd_enroll_values",
-   "fieldtype": "Section Break",
-   "label": "Values to Write",
-   "collapsible": 1
-  },
-  {
-   "fieldname": "card_write_name",
-   "fieldtype": "Data",
-   "label": "Name (15 chars)"
-  },
-  {
-   "fieldname": "card_write_designation",
-   "fieldtype": "Data",
-   "label": "Designation (15 chars)"
-  },
-  {
-   "fieldname": "card_write_branch",
-   "fieldtype": "Data",
-   "label": "Branch (15 chars)"
-  },
-  {
-   "fieldname": "column_break_cardwrite",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "card_write_department",
-   "fieldtype": "Data",
-   "label": "Department (15 chars)"
-  },
-  {
-   "fieldname": "card_write_bg",
-   "fieldtype": "Select",
-   "label": "Blood Group",
-   "options": "\nA+\nA-\nB+\nB-\nAB+\nAB-\nO+\nO-\nA1-\nA1+\nA1B-\nA1B+\nA2-\nA2+\nA2B-\nA2B+\nB1+"
-  },
-  {
-   "fieldname": "card_write_contact",
-   "fieldtype": "Data",
-   "label": "Contact (15 chars)"
-  },
-  {
-   "fieldname": "card_write_medical_history",
-   "fieldtype": "Data",
-   "label": "Medical History (15 chars)"
-  },
-  {
-   "fieldname": "tab_cmd_creds",
-   "fieldtype": "Tab Break",
-   "label": "Credential Commands"
-  },
-  {
-   "fieldname": "simple_cred_type",
-   "fieldtype": "Select",
-   "label": "Credential Type",
-   "default": "2 - Finger",
-   "options": "1 - Card\n2 - Finger\n3 - Palm\n4 - Face"
-  },
-  {
-   "fieldname": "get_credential_index",
-   "fieldtype": "Int",
-   "label": "Index (0 = All)",
-   "default": "0",
-   "description": "Which finger/card/palm/face slot to retrieve, per the Credential Type selected above. 0 means all."
-  },
-  {
-   "fieldname": "column_break_get1",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "get_compressed_palm",
-   "fieldtype": "Check",
-   "label": "Compressed Palm Template"
-  },
-  {
-   "fieldname": "get_format",
-   "fieldtype": "Select",
-   "label": "Response Format",
-   "default": "0 - Text",
-   "options": "0 - Text\n1 - XML"
-  },
-  {
-   "fieldname": "set_finger_count",
-   "fieldtype": "Int",
-   "label": "Finger Count (1-10)",
-   "default": "1"
-  },
-  {
-   "fieldname": "set_palm_count",
-   "fieldtype": "Int",
-   "label": "Palm Count (1-10)",
-   "default": "1"
-  },
-  {
-   "fieldname": "set_face_count",
-   "fieldtype": "Int",
-   "label": "Face Count (1-30)",
-   "default": "1"
-  },
-  {
-   "fieldname": "column_break_set1",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "set_card_1",
-   "fieldtype": "Data",
-   "label": "Card 1 Value"
-  },
-  {
-   "fieldname": "set_card_2",
-   "fieldtype": "Data",
-   "label": "Card 2 Value"
-  },
-  {
-   "fieldname": "set_compressed_palm",
-   "fieldtype": "Check",
-   "label": "Compressed Palm Template"
-  },
-  {
-   "fieldname": "sb_cmd_set_data",
-   "fieldtype": "Section Break",
-   "label": "Template / Image Data",
-   "collapsible": 1,
-   "description": "Single-template case (data-1). Multi-template Set Credential (data-2..data-30) isn't exposed as separate fields \u2014 use Push Custom Configuration equivalent workflow (queue the Command Queue row directly) for that."
-  },
-  {
-   "fieldname": "set_credential_data",
-   "fieldtype": "Long Text",
-   "label": "Template/Image Data (base64, data-1)"
+   "fieldname": "credentials_note",
+   "fieldtype": "HTML",
+   "options": "<p>Use the <b>Enroll Credential</b>, <b>Get Credential</b>, <b>Set Credential</b>, <b>Delete Credential</b>, <b>Delete All Credentials</b>, and <b>Delete User</b> buttons above to manage credentials \u2014 each opens a dialog to pick the device and credential type at the time you use it. Retrieved credentials are stored as <b>COSEC Credential</b> records (see the Connections panel below) and used automatically for Set Credential.</p>"
   },
   {
    "fieldname": "tab_photo",

@@ -22,7 +22,7 @@
    "label": "Configuration",
    "reqd": 1,
    "in_list_view": 1,
-   "options": "1 - Date & Time\n2 - Device Basic Config\n3 - Function Key Config\n4 - Enrollment Options\n5 - Reader Parameters\n6 - Finger Reader Parameters\n7 - Palm Reader Parameters\n8 - Door Features\n9 - System Timers\n10 - User Configuration\n11 - FTP Server\n12 - Face Parameters (ARGO FACE only)"
+   "options": "1 - Date & Time\n2 - Device Basic Config\n3 - Function Key Config\n4 - Enrollment Options\n5 - Reader Parameters\n6 - Finger Reader Parameters\n8 - Door Features\n9 - System Timers\n10 - User Configuration\n11 - FTP Server\n12 - Face Parameters (ARGO FACE only)"
   },
   {
    "fieldname": "column_break_cfq",

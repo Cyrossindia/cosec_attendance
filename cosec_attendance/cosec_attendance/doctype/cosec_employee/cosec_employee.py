@@ -6,88 +6,79 @@ from frappe.model.document import Document
 
 
 class COSECEmployee(Document):
-	def _bulk_result_message(self, succeeded, errors, action_label):
-		msg = f"{action_label}: queued for {succeeded} device(s)."
-		if errors:
-			msg += "<br><br><b>Errors:</b><br>" + "<br>".join(errors)
-		frappe.msgprint(msg, title=action_label, indicator="green" if not errors else "orange")
-
 	@frappe.whitelist()
 	def push_user_to_all_devices(self):
 		from cosec_attendance.device_provisioning import push_user_to_all_devices
 
 		succeeded, errors = push_user_to_all_devices(self)
-		self._bulk_result_message(succeeded, errors, "Add/Update User on All Devices")
+		msg = f"Pushed User Configuration to {succeeded} device(s)."
+		if errors:
+			msg += "<br><br><b>Errors:</b><br>" + "<br>".join(errors)
+		frappe.msgprint(msg, title="Push User to Devices", indicator="green" if not errors else "orange")
 		return succeeded
 
 	@frappe.whitelist()
-	def enroll_credential_all_devices(self):
-		from cosec_attendance.device_provisioning import enroll_credential_all_devices
+	def enroll_credential(self, device, cred_type, count=1):
+		from cosec_attendance.device_provisioning import enroll_credential
 
-		succeeded, errors = enroll_credential_all_devices(self)
-		self._bulk_result_message(succeeded, errors, "Enroll Credential on All Devices")
-		return succeeded
+		return enroll_credential(self, device, cred_type, count)
 
 	@frappe.whitelist()
-	def delete_credential_all_devices(self):
-		from cosec_attendance.device_provisioning import delete_credential_all_devices
+	def get_credential(self, device, cred_type):
+		from cosec_attendance.device_provisioning import get_credential
 
-		succeeded, errors = delete_credential_all_devices(self)
-		self._bulk_result_message(succeeded, errors, "Delete Credential on All Devices")
-		return succeeded
+		return get_credential(self, device, cred_type)
 
 	@frappe.whitelist()
-	def get_credential_all_devices(self):
-		from cosec_attendance.device_provisioning import get_credential_all_devices
+	def set_credential(self, device, cred_type):
+		from cosec_attendance.device_provisioning import set_credential
 
-		succeeded, errors = get_credential_all_devices(self)
-		self._bulk_result_message(succeeded, errors, "Get Credential on All Devices")
-		return succeeded
+		return set_credential(self, device, cred_type)
 
 	@frappe.whitelist()
-	def set_credential_all_devices(self):
-		from cosec_attendance.device_provisioning import set_credential_all_devices
+	def delete_credential(self, device, cred_type):
+		from cosec_attendance.device_provisioning import delete_credential
 
-		succeeded, errors = set_credential_all_devices(self)
-		self._bulk_result_message(succeeded, errors, "Set Credential on All Devices")
-		return succeeded
+		return delete_credential(self, device, cred_type)
 
 	@frappe.whitelist()
-	def delete_all_credentials_all_devices(self):
-		from cosec_attendance.device_provisioning import delete_all_credentials_all_devices
+	def delete_all_credentials(self, cred_type):
+		from cosec_attendance.device_provisioning import delete_all_credentials
 
-		succeeded, errors = delete_all_credentials_all_devices(self)
-		self._bulk_result_message(succeeded, errors, "Delete All Credentials on All Devices")
-		return succeeded
-
-	@frappe.whitelist()
-	def get_credential_count_all_devices(self):
-		from cosec_attendance.device_provisioning import get_credential_count_all_devices
-
-		succeeded, errors = get_credential_count_all_devices(self)
-		self._bulk_result_message(succeeded, errors, "Get Credential Count on All Devices")
-		return succeeded
+		queued, errors = delete_all_credentials(self, cred_type)
+		msg = f"Queued Delete All Credentials on {queued} device(s)."
+		if errors:
+			msg += "<br><br><b>Errors:</b><br>" + "<br>".join(errors)
+		frappe.msgprint(msg, title="Delete All Credentials", indicator="green" if not errors else "orange")
+		return queued
 
 	@frappe.whitelist()
-	def delete_user_all_devices(self):
-		from cosec_attendance.device_provisioning import delete_user_all_devices
+	def get_credential_count(self, device, cred_type):
+		from cosec_attendance.device_provisioning import get_credential_count
 
-		succeeded, errors = delete_user_all_devices(self)
-		self._bulk_result_message(succeeded, errors, "Delete User on All Devices")
-		return succeeded
+		return get_credential_count(self, device, cred_type)
 
 	@frappe.whitelist()
-	def get_user_photo_all_devices(self):
-		from cosec_attendance.device_provisioning import get_user_photo_all_devices
+	def delete_user(self, devices):
+		from cosec_attendance.device_provisioning import delete_user
 
-		succeeded, errors = get_user_photo_all_devices(self)
-		self._bulk_result_message(succeeded, errors, "Get User Photo on All Devices")
-		return succeeded
+		if isinstance(devices, str):
+			devices = frappe.parse_json(devices)
+		queued, errors = delete_user(self, devices)
+		msg = f"Queued Delete User on {queued} device(s)."
+		if errors:
+			msg += "<br><br><b>Errors:</b><br>" + "<br>".join(errors)
+		frappe.msgprint(msg, title="Delete User", indicator="green" if not errors else "orange")
+		return queued
 
 	@frappe.whitelist()
-	def set_user_photo_all_devices(self):
-		from cosec_attendance.device_provisioning import set_user_photo_all_devices
+	def get_user_photo(self, device):
+		from cosec_attendance.device_provisioning import get_user_photo
 
-		succeeded, errors = set_user_photo_all_devices(self)
-		self._bulk_result_message(succeeded, errors, "Set User Photo on All Devices")
-		return succeeded
+		return get_user_photo(self, device)
+
+	@frappe.whitelist()
+	def set_user_photo(self, device):
+		from cosec_attendance.device_provisioning import set_user_photo
+
+		return set_user_photo(self, device)

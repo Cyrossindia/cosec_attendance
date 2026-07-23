@@ -1,65 +1,296 @@
 // Copyright (c) 2026, COSEC Attendance and contributors
 // For license information, please see license.txt
 
+const ENROLL_CRED_TYPES = [
+	{ label: "Read-Only Card", value: "1 - Read-Only Card" },
+	{ label: "Smart Card", value: "2 - Smart Card" },
+	{ label: "Finger", value: "3 - Finger" },
+	{ label: "Face", value: "4 - Face" },
+];
+const SIMPLE_CRED_TYPES = [
+	{ label: "Card", value: "1 - Card" },
+	{ label: "Finger", value: "2 - Finger" },
+	{ label: "Face", value: "4 - Face" },
+];
+
+function get_assigned_devices(frm) {
+	return (frm.doc.device_assignments || []).map((r) => r.device).filter(Boolean);
+}
+
+function device_select_field(frm, fieldname = "device", label = "Device") {
+	return {
+		fieldname: fieldname,
+		fieldtype: "Select",
+		label: label,
+		options: get_assigned_devices(frm),
+		reqd: 1,
+	};
+}
+
 frappe.ui.form.on("COSEC Employee", {
 	refresh(frm) {
 		if (frm.is_new()) return;
 
-		function call_button(label, method, freeze_message, group, confirm_message) {
-			const action = () => {
-				frappe.call({
-					method: method,
-					doc: frm.doc,
-					freeze: true,
-					freeze_message: __(freeze_message),
-					callback: () => frm.reload_doc(),
-				});
-			};
-			const handler = confirm_message
-				? () => frappe.confirm(__(confirm_message), action)
-				: action;
-			if (group) {
-				frm.add_custom_button(__(label), handler, __(group));
-			} else {
-				frm.add_custom_button(__(label), handler);
-			}
+		const devices = get_assigned_devices(frm);
+
+		// --- User Configuration: bulk push, no dialog (pure API action) ---
+		frm.add_custom_button(__("Push to Device"), () => {
+			frappe.call({
+				method: "push_user_to_all_devices",
+				doc: frm.doc,
+				freeze: true,
+				freeze_message: __("Pushing User Configuration to all assigned devices..."),
+				callback: () => frm.reload_doc(),
+			});
+		});
+
+		if (!devices.length) {
+			frm.dashboard.set_headline(__("Add at least one device under the Devices tab before using the Commands below."));
+			return;
 		}
 
-		// Determine label: "Add" if every assigned device is still
-		// "Not Enrolled", otherwise "Update" (at least one device has
-		// progressed further, so this is a re-push rather than a first push).
-		const rows = frm.doc.device_assignments || [];
-		const any_pushed = rows.some((r) => r.status && r.status !== "Not Enrolled");
+		// --- Enroll Credential ---
+		frm.add_custom_button(__("Enroll Credential"), () => {
+			const d = new frappe.ui.Dialog({
+				title: __("Enroll Credential"),
+				fields: [
+					device_select_field(frm),
+					{ fieldname: "cred_type", fieldtype: "Select", label: "Credential Type", options: ENROLL_CRED_TYPES.map((c) => c.value), reqd: 1 },
+					{ fieldname: "count", fieldtype: "Int", label: "Number of Credentials", default: 1 },
+				],
+				primary_action_label: __("Enroll"),
+				primary_action: (values) => {
+					frappe.call({
+						method: "enroll_credential",
+						doc: frm.doc,
+						args: values,
+						freeze: true,
+						freeze_message: __("Queuing Enroll Credential command..."),
+						callback: () => {
+							d.hide();
+							frm.reload_doc();
+						},
+					});
+				},
+			});
+			d.show();
+		}, __("Commands"));
 
-		// --- Top-level: Add/Update User + Enroll, on ALL assigned devices ---
-		call_button(
-			any_pushed ? "Update User on All Devices" : "Add User on All Devices",
-			"push_user_to_all_devices",
-			"Pushing User Configuration to all assigned devices..."
-		);
-		call_button("Enroll Credential on All Devices", "enroll_credential_all_devices", "Queuing Enroll Credential on all assigned devices...");
+		// --- Get Credential ---
+		frm.add_custom_button(__("Get Credential"), () => {
+			const d = new frappe.ui.Dialog({
+				title: __("Get Credential"),
+				fields: [
+					device_select_field(frm),
+					{ fieldname: "cred_type", fieldtype: "Select", label: "Credential Type", options: SIMPLE_CRED_TYPES.map((c) => c.value), reqd: 1 },
+				],
+				primary_action_label: __("Get"),
+				primary_action: (values) => {
+					frappe.call({
+						method: "get_credential",
+						doc: frm.doc,
+						args: values,
+						freeze: true,
+						freeze_message: __("Queuing Get Credential command..."),
+						callback: () => {
+							d.hide();
+							frm.reload_doc();
+						},
+					});
+				},
+			});
+			d.show();
+		}, __("Commands"));
 
-		// --- Commands group: remaining actions, applied to every assigned device at once ---
-		call_button(
-			"Delete Credential on All Devices", "delete_credential_all_devices",
-			"Queuing Delete Credential on all assigned devices...", "Commands",
-			"This will queue a Delete Credential command on every device this employee is assigned to. Continue?"
-		);
-		call_button("Get Credential on All Devices", "get_credential_all_devices", "Queuing Get Credential on all assigned devices...", "Commands");
-		call_button("Set Credential on All Devices", "set_credential_all_devices", "Queuing Set Credential on all assigned devices...", "Commands");
-		call_button(
-			"Delete All Credentials on All Devices", "delete_all_credentials_all_devices",
-			"Queuing Delete All Credentials on all assigned devices...", "Commands",
-			"This deletes this credential type for EVERY user on EVERY device this employee is assigned to, not just this employee. Continue?"
-		);
-		call_button("Get Credential Count on All Devices", "get_credential_count_all_devices", "Queuing Get Credential Count on all assigned devices...", "Commands");
-		call_button(
-			"Delete User on All Devices", "delete_user_all_devices",
-			"Queuing Delete User on all assigned devices...", "Commands",
-			"This will remove this employee entirely from every assigned device. Continue?"
-		);
-		call_button("Get User Photo on All Devices", "get_user_photo_all_devices", "Queuing Get User Photo on all assigned devices...", "Commands");
-		call_button("Set User Photo on All Devices", "set_user_photo_all_devices", "Queuing Set User Photo on all assigned devices...", "Commands");
+		// --- Set Credential ---
+		frm.add_custom_button(__("Set Credential"), () => {
+			const d = new frappe.ui.Dialog({
+				title: __("Set Credential"),
+				fields: [
+					device_select_field(frm),
+					{ fieldname: "cred_type", fieldtype: "Select", label: "Credential Type", options: SIMPLE_CRED_TYPES.map((c) => c.value), reqd: 1 },
+				],
+				primary_action_label: __("Send"),
+				primary_action: (values) => {
+					frappe.call({
+						method: "set_credential",
+						doc: frm.doc,
+						args: values,
+						freeze: true,
+						freeze_message: __("Queuing Set Credential command..."),
+						callback: () => {
+							d.hide();
+							frm.reload_doc();
+						},
+					});
+				},
+			});
+			d.show();
+		}, __("Commands"));
+
+		// --- Delete Credential ---
+		frm.add_custom_button(__("Delete Credential"), () => {
+			const d = new frappe.ui.Dialog({
+				title: __("Delete Credential"),
+				fields: [
+					device_select_field(frm),
+					{ fieldname: "cred_type", fieldtype: "Select", label: "Credential Type", options: SIMPLE_CRED_TYPES.map((c) => c.value), reqd: 1 },
+				],
+				primary_action_label: __("Delete"),
+				primary_action: (values) => {
+					frappe.confirm(__("This will queue a Delete Credential command for the selected device. Continue?"), () => {
+						frappe.call({
+							method: "delete_credential",
+							doc: frm.doc,
+							args: values,
+							freeze: true,
+							freeze_message: __("Queuing Delete Credential command..."),
+							callback: () => {
+								d.hide();
+								frm.reload_doc();
+							},
+						});
+					});
+				},
+			});
+			d.show();
+		}, __("Commands"));
+
+		// --- Delete All Credentials (device-wide, applies to every
+		//     assigned device automatically -- no device picker) ---
+		frm.add_custom_button(__("Delete All Credentials"), () => {
+			const d = new frappe.ui.Dialog({
+				title: __("Delete All Credentials"),
+				fields: [
+					{ fieldname: "cred_type", fieldtype: "Select", label: "Credential Type", options: SIMPLE_CRED_TYPES.map((c) => c.value), reqd: 1 },
+					{ fieldname: "note", fieldtype: "HTML", options: `<p class="text-muted">${__("This deletes this credential type for EVERY user on EVERY device this employee is assigned to, not just this employee.")}</p>` },
+				],
+				primary_action_label: __("Delete All"),
+				primary_action: (values) => {
+					frappe.confirm(__("Are you sure? This affects every user on every assigned device."), () => {
+						frappe.call({
+							method: "delete_all_credentials",
+							doc: frm.doc,
+							args: values,
+							freeze: true,
+							freeze_message: __("Queuing Delete All Credentials..."),
+							callback: () => {
+								d.hide();
+								frm.reload_doc();
+							},
+						});
+					});
+				},
+			});
+			d.show();
+		}, __("Commands"));
+
+		// --- Get Credential Count ---
+		frm.add_custom_button(__("Get Credential Count"), () => {
+			const d = new frappe.ui.Dialog({
+				title: __("Get Credential Count"),
+				fields: [
+					device_select_field(frm),
+					{ fieldname: "cred_type", fieldtype: "Select", label: "Credential Type", options: SIMPLE_CRED_TYPES.map((c) => c.value), reqd: 1 },
+				],
+				primary_action_label: __("Get Count"),
+				primary_action: (values) => {
+					frappe.call({
+						method: "get_credential_count",
+						doc: frm.doc,
+						args: values,
+						freeze: true,
+						freeze_message: __("Queuing Get Credential Count command..."),
+						callback: () => {
+							d.hide();
+							frappe.msgprint(__("Queued — the count will appear in the response once the device replies. Check COSEC Command Queue."));
+						},
+					});
+				},
+			});
+			d.show();
+		}, __("Commands"));
+
+		// --- Delete User (multi-select: pick one device, several, or all) ---
+		frm.add_custom_button(__("Delete User"), () => {
+			const d = new frappe.ui.Dialog({
+				title: __("Delete User"),
+				fields: [
+					{
+						fieldname: "devices", fieldtype: "MultiSelectList", label: "Device(s)",
+						get_data: () => devices.map((dv) => ({ value: dv, description: dv })),
+						reqd: 1,
+					},
+				],
+				primary_action_label: __("Delete"),
+				primary_action: (values) => {
+					frappe.confirm(__("This will remove this employee entirely from the selected device(s). Continue?"), () => {
+						frappe.call({
+							method: "delete_user",
+							doc: frm.doc,
+							args: { devices: values.devices },
+							freeze: true,
+							freeze_message: __("Queuing Delete User..."),
+							callback: () => {
+								d.hide();
+								frm.reload_doc();
+							},
+						});
+					});
+				},
+			});
+			d.show();
+		}, __("Commands"));
+
+		// --- Get User Photo ---
+		frm.add_custom_button(__("Get User Photo"), () => {
+			const d = new frappe.ui.Dialog({
+				title: __("Get User Photo"),
+				fields: [device_select_field(frm)],
+				primary_action_label: __("Get"),
+				primary_action: (values) => {
+					frappe.call({
+						method: "get_user_photo",
+						doc: frm.doc,
+						args: values,
+						freeze: true,
+						freeze_message: __("Queuing Get User Photo command..."),
+						callback: () => {
+							d.hide();
+							frm.reload_doc();
+						},
+					});
+				},
+			});
+			d.show();
+		}, __("Commands"));
+
+		// --- Set User Photo ---
+		frm.add_custom_button(__("Set User Photo"), () => {
+			if (!frm.doc.set_user_photo_data) {
+				frappe.msgprint(__("No photo stored yet — upload one in the Photo tab first, or use Get User Photo."));
+				return;
+			}
+			const d = new frappe.ui.Dialog({
+				title: __("Set User Photo"),
+				fields: [device_select_field(frm)],
+				primary_action_label: __("Send"),
+				primary_action: (values) => {
+					frappe.call({
+						method: "set_user_photo",
+						doc: frm.doc,
+						args: values,
+						freeze: true,
+						freeze_message: __("Queuing Set User Photo command..."),
+						callback: () => {
+							d.hide();
+							frm.reload_doc();
+						},
+					});
+				},
+			});
+			d.show();
+		}, __("Commands"));
 	},
 
 	photo_upload(frm) {
@@ -78,12 +309,17 @@ frappe.ui.form.on("COSEC Employee", {
 				reader.onloadend = () => {
 					const base64 = reader.result.split(",")[1];
 					frm.set_value("set_user_photo_data", base64);
-					frappe.show_alert({ message: __("Photo converted to base64."), indicator: "green" });
+					frm.save().then(() => {
+						frappe.show_alert({ message: __("Photo converted to base64 and saved."), indicator: "green" });
+					});
 				};
 				reader.readAsDataURL(blob);
 			})
 			.catch(() => {
-				frappe.msgprint(__("Could not read the uploaded file. Please try attaching it again."));
+				frappe.msgprint(__(
+					"Could not auto-convert the uploaded file to base64 (this can happen depending on browser/file access restrictions). " +
+					"You can paste base64 data directly into 'Photo Data' below instead, or try re-attaching the file."
+				));
 			});
 	},
 });

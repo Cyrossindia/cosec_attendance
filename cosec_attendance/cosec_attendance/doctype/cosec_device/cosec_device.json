@@ -61,6 +61,20 @@
    "description": "Used by Attendance Policy's 'Out Punch From Exit Reader Only' setting."
   },
   {
+   "fieldname": "last_seq_no",
+   "fieldtype": "Data",
+   "label": "Last Event Seq No",
+   "read_only": 1,
+   "description": "Auto-tracked from incoming punches/events, for gap detection."
+  },
+  {
+   "fieldname": "last_seq_gap_detected",
+   "fieldtype": "Data",
+   "label": "Last Gap Detected",
+   "read_only": 1,
+   "description": "Set automatically if a sequence number jump suggests the device may have skipped sending some events."
+  },
+  {
    "fieldname": "section_break_conn",
    "fieldtype": "Section Break",
    "label": "Connection"
@@ -362,11 +376,6 @@
    "label": "Max Finger Templates per User (1-10)"
   },
   {
-   "fieldname": "basic_max_palms",
-   "fieldtype": "Int",
-   "label": "Max Palm Templates per User (1-10)"
-  },
-  {
    "fieldname": "basic_max_faces",
    "fieldtype": "Int",
    "label": "Max Face Images per User (1-30)"
@@ -510,11 +519,6 @@
    "fieldname": "enroll_finger_count",
    "fieldtype": "Int",
    "label": "Finger Count (1-10)"
-  },
-  {
-   "fieldname": "enroll_palm_count",
-   "fieldtype": "Int",
-   "label": "Palm Count (1-10)"
   },
   {
    "fieldname": "column_break_enroll2",
@@ -768,11 +772,6 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "palm_enroll_timeout",
-   "fieldtype": "Int",
-   "label": "Palm Enrollment Timeout (3-99 sec)"
-  },
-  {
    "fieldname": "pulse_time",
    "fieldtype": "Float",
    "label": "Door Pulse Duration (0.1-65535 sec)",
@@ -922,7 +921,7 @@
    "fieldname": "advanced_config_id",
    "fieldtype": "Select",
    "label": "Configuration Type",
-   "options": "1 - Date & Time\n2 - Device Basic Config\n3 - Function Key Config\n4 - Enrollment Option\n5 - Reader Parameters\n6 - Finger Reader Parameters\n7 - Palm Reader Parameters\n8 - Door Features\n9 - System Timers\n11 - FTP Server\n12 - Face Parameters"
+   "options": "1 - Date & Time\n2 - Device Basic Config\n3 - Function Key Config\n4 - Enrollment Option\n5 - Reader Parameters\n6 - Finger Reader Parameters\n8 - Door Features\n9 - System Timers\n11 - FTP Server\n12 - Face Parameters"
   },
   {
    "fieldname": "advanced_config_json",

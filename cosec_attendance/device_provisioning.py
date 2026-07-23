@@ -1,19 +1,28 @@
 # Copyright (c) 2026, COSEC Attendance and contributors
 # For license information, please see license.txt
 """
-Turns a COSEC Employee's User Configuration / command fields into the
-right Config/Command Queue entries, so nobody has to hand-write the JSON
-parameters. Merged into COSEC Employee directly (per COSEC's own native
-design): the employee holds the shared config (VIP, PIN, cards, Enroll
-settings, etc.), while the "Devices" child table (COSEC Employee Device
-Assignment) holds the list of devices this employee is assigned to, each
-with its own per-device status/ref-user-id/credential-type.
+Turns a COSEC Employee's User Configuration fields (and click-time dialog
+parameters, for commands) into the right Config/Command Queue entries, so
+nobody has to hand-write the JSON parameters. Merged into COSEC Employee
+directly (per COSEC's own native design): the employee holds the shared
+User Configuration (VIP, PIN, cards, etc.), while the "Devices" child table
+(COSEC Employee Device Assignment) holds the list of devices this employee
+is assigned to (device, status, restrict_access, restrict_attendance only
+-- no per-device credential type/ref-user-id/queue links; a single shared
+cosec_ref_user_id is used for every device).
 
-Every action below has a per-device function (takes employee_doc plus one
-assignment_row) and an "_all_devices" bulk wrapper that loops over every
-row in employee_doc.device_assignments -- this is what lets one click push
-an employee's enrollment out to every device they're assigned to in one
-go, instead of doing it one device at a time.
+Two different interaction models, by design:
+  - push_user_to_device / push_user_to_all_devices: a pure API push with
+    no physical constraint, so "push to every assigned device in one
+    click" makes sense and is the only mode offered.
+  - Enroll/Get/Set/Delete Credential, Get/Set User Photo: these involve a
+    physical action at ONE specific device (a person can only stand in
+    front of one device at a time), so each takes explicit device/
+    credential-type parameters chosen in a dialog at click time, rather
+    than looping over every assigned device blindly. Delete All
+    Credentials is the one exception -- it's device-wide by definition
+    (no user-id parameter at all per the manual), so it still loops every
+    assigned device automatically.
 """
 import json
 import random
@@ -109,8 +118,6 @@ def push_device_basic_config(device_doc):
 		params["asc-code"] = device_doc.basic_asc_code
 	if device_doc.basic_max_fingers:
 		params["max-fingers"] = device_doc.basic_max_fingers
-	if device_doc.basic_max_palms:
-		params["max-palms"] = device_doc.basic_max_palms
 	if device_doc.basic_max_faces:
 		params["max-faces"] = device_doc.basic_max_faces
 	params["generate-invalid-user-events"] = 1 if device_doc.basic_generate_invalid_user_events else 0
@@ -148,7 +155,7 @@ def push_enrollment_options(device_doc):
 		val = _select_num(fieldname)
 		if val is not None:
 			params[key] = val
-	for fieldname, key in (("enroll_finger_count", "enroll-finger-count"), ("enroll_palm_count", "enroll-palm-count"),
+	for fieldname, key in (("enroll_finger_count", "enroll-finger-count"),
 	                        ("enroll_card_count", "enroll-card-count")):
 		val = device_doc.get(fieldname)
 		if val:
@@ -230,7 +237,7 @@ def push_system_timers(device_doc):
 	field_map = {
 		"alarm_ack_timer": "alarm-ack-timer", "idwt": "idwt",
 		"multi_access_wait_timer": "multi-access-wait-timer",
-		"palm_enroll_timeout": "palm-enroll-time-out", "pulse_time": "pulse-time",
+		"pulse_time": "pulse-time",
 		"auto_relock_timer": "auto-relock-timer",
 	}
 	for fieldname, api_key in field_map.items():
@@ -393,60 +400,75 @@ def push_custom_config(device_doc):
 	return config_row.name
 
 
+def _get_assignment_row(employee_doc, device):
+	for row in employee_doc.device_assignments:
+		if row.device == device:
+			return row
+	frappe.throw(f"{device} is not in this employee's assigned devices list.")
+
+
+def _uses_xml_format(device_name):
+	"""Auto-detect response format from the device's own type -- ARGO FACE
+	(device_type 8) must use XML per the manual; everything else uses text.
+	No need to ask the user for this in any dialog."""
+	device_type = frappe.db.get_value("COSEC Device", device_name, "device_type") or ""
+	return device_type.startswith("8 -")
+
+
 def push_user_to_device(employee_doc, assignment_row):
 	"""Pushes User Configuration (config-id 10) for one employee to ONE
-	assigned device. employee_doc holds the shared config fields (VIP,
-	PIN, cards, validity, etc.) -- the same values apply no matter which
-	device they're pushed to. assignment_row (a COSEC Employee Device
-	Assignment child row) holds the device + cred_type + ref_user_id."""
+	assigned device. Uses the employee's single shared cosec_ref_user_id
+	(same ID sent to every assigned device) rather than a per-device ID,
+	since ref-user-id no longer lives on the (simplified) assignment row."""
 	if not employee_doc.cosec_user_id:
 		frappe.throw(f"{employee_doc.name} has no COSEC User ID set — set that before pushing to a device.")
 
-	if not assignment_row.ref_user_id:
-		assignment_row.ref_user_id = _next_ref_user_id()
+	if not employee_doc.cosec_ref_user_id:
+		employee_doc.cosec_ref_user_id = _next_ref_user_id()
 
 	params = {
-		"ref-user-id": assignment_row.ref_user_id,
+		"ref-user-id": employee_doc.cosec_ref_user_id,
 		"user-id": employee_doc.cosec_user_id,
 		"name": (employee_doc.employee_name or "")[:15],
 		"user-active": 1 if employee_doc.user_active else 0,
 		"vip": 1 if employee_doc.vip else 0,
-		# Inverted polarity per the manual: 0 = Enable, 1 = Disable.
-		"enable-fr": 0 if employee_doc.enable_face_recognition else 1,
+		# Inverted per LIVE-TESTED evidence: ticking "Enable Face Recognition"
+		# was disabling FR on the device and vice versa -- swapped from the
+		# manual's documented polarity (0=Enable/1=Disable) to match actual
+		# observed device behavior.
+		"enable-fr": 1 if employee_doc.enable_face_recognition else 0,
 	}
 	if employee_doc.user_group is not None and employee_doc.user_group != 0:
 		params["user-group"] = employee_doc.user_group
-	if employee_doc.user_pin:
-		params["user-pin"] = employee_doc.user_pin
+
+	# ALWAYS send user-pin explicitly (even blank), rather than omitting the
+	# key when empty -- omitting it left the device holding onto its old
+	# PIN value instead of clearing it, per live testing.
+	params["user-pin"] = employee_doc.user_pin or ""
+
 	if employee_doc.by_pass_finger:
 		params["by-pass-finger"] = 1
-	if employee_doc.by_pass_palm:
-		params["by-pass-palm"] = 1
 	if employee_doc.card_1:
 		params["card-1"] = employee_doc.card_1
 	if employee_doc.card_2:
 		params["card-2"] = employee_doc.card_2
-	if employee_doc.validity_enable:
-		params["validity-enable"] = 1
-		if employee_doc.validity_date:
-			d = frappe.utils.getdate(employee_doc.validity_date)
-			params["validity-date-dd"] = d.day
-			params["validity-date-mm"] = d.month
-			params["validity-date-yyyy"] = d.year
-	if employee_doc.dob_enable:
-		params["dob-enable"] = 0  # same inverted style as enable-fr per the manual
-		if employee_doc.dob:
-			d = frappe.utils.getdate(employee_doc.dob)
-			params["dob-dd"] = d.day
-			params["dob-mm"] = d.month
-			params["dob-yyyy"] = d.year
 
-	if employee_doc.advanced_parameters_json:
-		try:
-			override = json.loads(employee_doc.advanced_parameters_json)
-			params.update(override)
-		except (json.JSONDecodeError, TypeError):
-			frappe.throw("Advanced Parameters (JSON) is not valid JSON — fix or clear it before pushing.")
+	# ALWAYS send validity-enable explicitly (0 or 1), rather than only
+	# sending it when ON -- omitting it when turned OFF left the device's
+	# validity setting stuck enabled, per live testing.
+	params["validity-enable"] = 1 if employee_doc.validity_enable else 0
+	if employee_doc.validity_enable and employee_doc.validity_date:
+		d = frappe.utils.getdate(employee_doc.validity_date)
+		params["validity-date-dd"] = d.day
+		params["validity-date-mm"] = d.month
+		params["validity-date-yyyy"] = d.year
+
+	params["dob-enable"] = 0 if employee_doc.dob_enable else 1  # same inverted style as enable-fr per the manual
+	if employee_doc.dob_enable and employee_doc.dob:
+		d = frappe.utils.getdate(employee_doc.dob)
+		params["dob-dd"] = d.day
+		params["dob-mm"] = d.month
+		params["dob-yyyy"] = d.year
 
 	config_row = frappe.new_doc("COSEC Config Queue")
 	config_row.device = assignment_row.device
@@ -456,178 +478,10 @@ def push_user_to_device(employee_doc, assignment_row):
 
 	if assignment_row.status == "Not Enrolled":
 		assignment_row.status = "User Push Queued"
-	assignment_row.last_config_queue = config_row.name
 	frappe.db.commit()
 	return config_row.name
 
 
-def enroll_credential(employee_doc, assignment_row):
-	cred_type_number = employee_doc.cred_type.split(" - ")[0]
-
-	params = {
-		"cred-type": int(cred_type_number),
-		"user-id": employee_doc.cosec_user_id,
-		"finger-no": employee_doc.enroll_finger_count or 1,
-		"card-no": employee_doc.enroll_card_count or 1,
-		"palm-no": employee_doc.enroll_palm_count or 1,
-		"face-no": employee_doc.enroll_face_count or 1,
-	}
-	if employee_doc.enroll_format:
-		params["format"] = employee_doc.enroll_format.split(" - ")[0]
-
-	w_flags = {
-		"w_ref_user_id": "w-ref-user-id", "w_name": "w-name", "w_asc": "w-asc", "w_fc": "w-fc",
-		"w_designation": "w-designation", "w_branch": "w-branch", "w_department": "w-department",
-		"w_bg": "w-bg", "w_contact": "w-contact", "w_medical_history": "w-medical-history",
-		"w_palm_template": "w-palm-template",
-	}
-	for fieldname, api_key in w_flags.items():
-		if employee_doc.get(fieldname):
-			params[api_key] = 1
-	if employee_doc.w_fp_template:
-		params["w-fp-template"] = employee_doc.w_fp_template.split(" - ")[0]
-
-	value_fields = {
-		"card_write_name": "name", "card_write_designation": "designation",
-		"card_write_branch": "branch", "card_write_department": "department",
-		"card_write_bg": "bg", "card_write_contact": "contact",
-		"card_write_medical_history": "medical-history",
-	}
-	for fieldname, api_key in value_fields.items():
-		val = employee_doc.get(fieldname)
-		if val:
-			params[api_key] = val
-
-	command_row = frappe.new_doc("COSEC Command Queue")
-	command_row.device = assignment_row.device
-	command_row.cmd_id = "1 - Enroll Credential"
-	command_row.parameters = frappe.as_json(params)
-	command_row.insert(ignore_permissions=True)
-
-	assignment_row.status = "Enroll Queued"
-	assignment_row.last_command_queue = command_row.name
-	frappe.db.commit()
-	return command_row.name
-
-
-def delete_credential(employee_doc, assignment_row):
-	"""Uses assignment_row.cred_type (the simpler 1-Card/2-Finger/3-Palm/
-	4-Face set) -- distinct from employee_doc.cred_type (Enroll's own,
-	richer set) since Delete Credential's cred-type table differs per the
-	manual."""
-	command_row = frappe.new_doc("COSEC Command Queue")
-	command_row.device = assignment_row.device
-	command_row.cmd_id = "2 - Delete Credential"
-	cred_type_number = employee_doc.simple_cred_type.split(" - ")[0]
-	command_row.parameters = frappe.as_json({
-		"cred-type": int(cred_type_number),
-		"user-id": employee_doc.cosec_user_id,
-	})
-	command_row.insert(ignore_permissions=True)
-
-	assignment_row.status = "Delete Queued"
-	assignment_row.last_command_queue = command_row.name
-	frappe.db.commit()
-	return command_row.name
-
-
-def _queue_user_command(employee_doc, assignment_row, cmd_id_label, extra_params=None, include_user_id=True):
-	params = {}
-	if include_user_id:
-		params["user-id"] = employee_doc.cosec_user_id
-	if extra_params:
-		params.update(extra_params)
-
-	command_row = frappe.new_doc("COSEC Command Queue")
-	command_row.device = assignment_row.device
-	command_row.cmd_id = cmd_id_label
-	command_row.parameters = frappe.as_json(params)
-	command_row.insert(ignore_permissions=True)
-
-	assignment_row.last_command_queue = command_row.name
-	frappe.db.commit()
-	return command_row.name
-
-
-def get_credential(employee_doc, assignment_row):
-	cred_type_number = employee_doc.simple_cred_type.split(" - ")[0]
-	index_field_map = {"1": "card-no", "2": "finger-no", "3": "palm-no", "4": "face-no"}
-	index_key = index_field_map.get(cred_type_number, "finger-no")
-	params = {"cred-type": int(cred_type_number), index_key: employee_doc.get_credential_index or 0}
-	if employee_doc.get_compressed_palm:
-		params["compressed-palm"] = 1
-	if employee_doc.get_format:
-		params["format"] = employee_doc.get_format.split(" - ")[0]
-	return _queue_user_command(employee_doc, assignment_row, "3 - Get Credential", params)
-
-
-def set_credential(employee_doc, assignment_row):
-	if not employee_doc.set_credential_data:
-		frappe.throw("Fill in 'Template/Image Data (base64, data-1)' before using Set Credential.")
-	cred_type_number = employee_doc.simple_cred_type.split(" - ")[0]
-	params = {
-		"cred-type": int(cred_type_number),
-		"finger-no": employee_doc.set_finger_count or 1,
-		"palm-no": employee_doc.set_palm_count or 1,
-		"face-no": employee_doc.set_face_count or 1,
-		"data-1": employee_doc.set_credential_data,
-	}
-	if employee_doc.set_card_1:
-		params["card-1"] = employee_doc.set_card_1
-	if employee_doc.set_card_2:
-		params["card-2"] = employee_doc.set_card_2
-	if employee_doc.set_compressed_palm:
-		params["compressed-palm-1"] = 1
-	return _queue_user_command(employee_doc, assignment_row, "4 - Set Credential", params)
-
-
-def delete_all_credentials(employee_doc, assignment_row):
-	"""Removes every credential of the selected type FOR ALL USERS on this
-	one assigned device (per the manual, this command has no user-id
-	parameter -- it's device-wide, not per-employee, even though it's
-	triggered from this employee's record)."""
-	cred_type_number = employee_doc.simple_cred_type.split(" - ")[0]
-	result = _queue_user_command(employee_doc, assignment_row, "5 - Delete All Credentials",
-	                              {"cred-type": int(cred_type_number)}, include_user_id=False)
-	assignment_row.status = "Not Enrolled"
-	frappe.db.commit()
-	return result
-
-
-def get_credential_count(employee_doc, assignment_row):
-	cred_type_number = employee_doc.simple_cred_type.split(" - ")[0]
-	return _queue_user_command(employee_doc, assignment_row, "6 - Get Credential Count", {"cred-type": int(cred_type_number)})
-
-
-def delete_user(employee_doc, assignment_row):
-	result = _queue_user_command(employee_doc, assignment_row, "7 - Delete User")
-	assignment_row.status = "Not Enrolled"
-	frappe.db.commit()
-	return result
-
-
-def get_user_photo(employee_doc, assignment_row):
-	photo_format_number = (employee_doc.photo_format or "0 - jpeg").split(" - ")[0]
-	return _queue_user_command(employee_doc, assignment_row, "8 - Get User Photo", {"photo-format": int(photo_format_number)})
-
-
-def set_user_photo(employee_doc, assignment_row):
-	if not employee_doc.set_user_photo_data:
-		frappe.throw("Fill in 'Photo Data (base64)' before using Set User Photo.")
-	photo_format_number = (employee_doc.photo_format or "0 - jpeg").split(" - ")[0]
-	return _queue_user_command(employee_doc, assignment_row, "9 - Set User Photo", {
-		"photo-format": int(photo_format_number),
-		"data": employee_doc.set_user_photo_data,
-	})
-
-
-# ---------------------------------------------------------------------------
-# Bulk "run on every assigned device" wrappers -- these are what the
-# COSEC Employee buttons actually call. Looping here, rather than making
-# the caller loop, means the whole employee doc is saved ONCE at the end
-# (all assignment_row status/queue-link updates included), not once per
-# device -- avoiding repeated save-conflict risk on a doc with many rows.
-# ---------------------------------------------------------------------------
 def _run_on_all_assignments(employee_doc, single_device_fn):
 	if not employee_doc.device_assignments:
 		frappe.throw("This employee has no assigned devices yet — add at least one row under the Devices tab first.")
@@ -650,59 +504,238 @@ def push_user_to_all_devices(employee_doc):
 	return _run_on_all_assignments(employee_doc, push_user_to_device)
 
 
-def enroll_credential_all_devices(employee_doc):
-	return _run_on_all_assignments(employee_doc, enroll_credential)
+# ---------------------------------------------------------------------------
+# Dialog-driven commands: each takes explicit parameters chosen at click
+# time (device, credential type, etc.) rather than reading from persistent
+# doctype fields -- physically enrolling one person can only happen at one
+# device at a time, so a "do this on every device at once" button doesn't
+# make sense for Enroll/Get/Set/Delete Credential the way it does for the
+# User Configuration push (a pure API action with no physical constraint).
+# ---------------------------------------------------------------------------
+
+def enroll_credential(employee_doc, device, cred_type, count=1):
+	"""cred_type here is Enroll's own richer set: 1-Read-Only Card,
+	2-Smart Card, 3-Finger, 4-Face (Palm removed). Response format is
+	auto-detected from the device -- never asked in the dialog."""
+	assignment_row = _get_assignment_row(employee_doc, device)
+	cred_type_number = cred_type.split(" - ")[0]
+
+	params = {
+		"cred-type": int(cred_type_number),
+		"user-id": employee_doc.cosec_user_id,
+	}
+	# Only the count relevant to the chosen credential type is meaningful;
+	# send it under whichever key matches.
+	count_key = {"1": "card-no", "2": "card-no", "3": "finger-no", "4": "face-no"}.get(cred_type_number, "finger-no")
+	params[count_key] = count or 1
+	if _uses_xml_format(device):
+		params["format"] = 1
+
+	command_row = frappe.new_doc("COSEC Command Queue")
+	command_row.device = device
+	command_row.cmd_id = "1 - Enroll Credential"
+	command_row.parameters = frappe.as_json(params)
+	command_row.insert(ignore_permissions=True)
+
+	assignment_row.status = "Enroll Queued"
+	employee_doc.save(ignore_permissions=True)
+	frappe.db.commit()
+	return command_row.name
 
 
-def delete_credential_all_devices(employee_doc):
-	return _run_on_all_assignments(employee_doc, delete_credential)
+def get_credential(employee_doc, device, cred_type):
+	"""Pulls the credential template FROM the device and stores it as a
+	COSEC Credential record (via the existing capture logic in
+	push_api.py's updatecmd(), unaffected by this dialog-based rework)."""
+	cred_type_number = cred_type.split(" - ")[0]
+	index_field_map = {"1": "card-no", "3": "finger-no", "4": "face-no"}
+	index_key = index_field_map.get(cred_type_number, "finger-no")
+	params = {"cred-type": int(cred_type_number), index_key: 0}  # 0 = all
+
+	command_row = frappe.new_doc("COSEC Command Queue")
+	command_row.device = device
+	command_row.cmd_id = "3 - Get Credential"
+	command_row.parameters = frappe.as_json({"user-id": employee_doc.cosec_user_id, **params})
+	command_row.insert(ignore_permissions=True)
+	frappe.db.commit()
+	return command_row.name
 
 
-def get_credential_all_devices(employee_doc):
-	return _run_on_all_assignments(employee_doc, get_credential)
+def set_credential(employee_doc, device, cred_type):
+	"""Pushes the employee's already-stored COSEC Credential (matching
+	cred_type) TO the chosen device -- the reverse direction of Get
+	Credential. Looks up the most recently synced Active credential of
+	that type for this employee."""
+	cred_type_number = cred_type.split(" - ")[0]
+	credential_name = frappe.db.get_value(
+		"COSEC Credential",
+		{"employee": employee_doc.name, "cred_type": ["like", f"{cred_type_number} -%"], "status": "Active"},
+		"name",
+		order_by="last_synced desc",
+	)
+	if not credential_name:
+		frappe.throw(f"No stored credential of type '{cred_type}' found for this employee — use Get Credential first, or Enroll directly on this device.")
+
+	credential_doc = frappe.get_doc("COSEC Credential", credential_name)
+	if not credential_doc.template_data:
+		frappe.throw(f"The stored credential {credential_name} has no template data to send.")
+
+	command_row = frappe.new_doc("COSEC Command Queue")
+	command_row.device = device
+	command_row.cmd_id = "4 - Set Credential"
+	command_row.parameters = frappe.as_json({
+		"cred-type": int(cred_type_number),
+		"user-id": employee_doc.cosec_user_id,
+		"finger-no": 1, "face-no": 1,
+		"data-1": credential_doc.template_data,
+	})
+	command_row.insert(ignore_permissions=True)
+	frappe.db.commit()
+	return command_row.name
 
 
-def set_credential_all_devices(employee_doc):
-	return _run_on_all_assignments(employee_doc, set_credential)
+def delete_credential(employee_doc, device, cred_type):
+	assignment_row = _get_assignment_row(employee_doc, device)
+	cred_type_number = cred_type.split(" - ")[0]
+
+	command_row = frappe.new_doc("COSEC Command Queue")
+	command_row.device = device
+	command_row.cmd_id = "2 - Delete Credential"
+	command_row.parameters = frappe.as_json({
+		"cred-type": int(cred_type_number),
+		"user-id": employee_doc.cosec_user_id,
+	})
+	command_row.insert(ignore_permissions=True)
+
+	assignment_row.status = "Delete Queued"
+	employee_doc.save(ignore_permissions=True)
+	frappe.db.commit()
+	return command_row.name
 
 
-def delete_all_credentials_all_devices(employee_doc):
-	return _run_on_all_assignments(employee_doc, delete_all_credentials)
+def delete_all_credentials(employee_doc, cred_type):
+	"""Device-wide by definition (no user-id parameter per the manual) --
+	applies to every device this employee is assigned to automatically,
+	no device picker needed."""
+	if not employee_doc.device_assignments:
+		frappe.throw("This employee has no assigned devices.")
+	cred_type_number = cred_type.split(" - ")[0]
+
+	queued = 0
+	errors = []
+	for row in employee_doc.device_assignments:
+		try:
+			command_row = frappe.new_doc("COSEC Command Queue")
+			command_row.device = row.device
+			command_row.cmd_id = "5 - Delete All Credentials"
+			command_row.parameters = frappe.as_json({"cred-type": int(cred_type_number)})
+			command_row.insert(ignore_permissions=True)
+			row.status = "Not Enrolled"
+			queued += 1
+		except Exception:
+			errors.append(f"{row.device}: {frappe.get_traceback()}")
+
+	employee_doc.save(ignore_permissions=True)
+	frappe.db.commit()
+	return queued, errors
 
 
-def get_credential_count_all_devices(employee_doc):
-	return _run_on_all_assignments(employee_doc, get_credential_count)
+def get_credential_count(employee_doc, device, cred_type):
+	cred_type_number = cred_type.split(" - ")[0]
+	command_row = frappe.new_doc("COSEC Command Queue")
+	command_row.device = device
+	command_row.cmd_id = "6 - Get Credential Count"
+	command_row.parameters = frappe.as_json({
+		"cred-type": int(cred_type_number),
+		"user-id": employee_doc.cosec_user_id,
+	})
+	command_row.insert(ignore_permissions=True)
+	frappe.db.commit()
+	return command_row.name
 
 
-def delete_user_all_devices(employee_doc):
-	return _run_on_all_assignments(employee_doc, delete_user)
+def delete_user(employee_doc, devices):
+	"""devices is a list of device names -- the dialog offers a multi-select
+	so a single device or "all assigned" can both be expressed the same way."""
+	if not devices:
+		frappe.throw("Select at least one device.")
+
+	queued = 0
+	errors = []
+	for device in devices:
+		try:
+			assignment_row = _get_assignment_row(employee_doc, device)
+			command_row = frappe.new_doc("COSEC Command Queue")
+			command_row.device = device
+			command_row.cmd_id = "7 - Delete User"
+			command_row.parameters = frappe.as_json({"user-id": employee_doc.cosec_user_id})
+			command_row.insert(ignore_permissions=True)
+			assignment_row.status = "Not Enrolled"
+			queued += 1
+		except Exception:
+			errors.append(f"{device}: {frappe.get_traceback()}")
+
+	employee_doc.save(ignore_permissions=True)
+	frappe.db.commit()
+	return queued, errors
 
 
-def get_user_photo_all_devices(employee_doc):
-	return _run_on_all_assignments(employee_doc, get_user_photo)
+def get_user_photo(employee_doc, device):
+	"""Pulls the photo FROM the device. The actual base64 capture into
+	set_user_photo_data happens once the device's Update Command response
+	arrives (see push_api.py's updatecmd handling for cmd-id 8) -- this
+	function just queues the request."""
+	command_row = frappe.new_doc("COSEC Command Queue")
+	command_row.device = device
+	command_row.cmd_id = "8 - Get User Photo"
+	command_row.parameters = frappe.as_json({
+		"user-id": employee_doc.cosec_user_id,
+		"photo-format": int((employee_doc.photo_format or "0 - jpeg").split(" - ")[0]),
+	})
+	command_row.insert(ignore_permissions=True)
+	frappe.db.commit()
+	return command_row.name
 
 
-def set_user_photo_all_devices(employee_doc):
-	return _run_on_all_assignments(employee_doc, set_user_photo)
+def set_user_photo(employee_doc, device):
+	"""Sends the CURRENTLY STORED photo (set_user_photo_data, from either a
+	manual upload or a prior Get User Photo) TO the chosen device."""
+	if not employee_doc.set_user_photo_data:
+		frappe.throw("No photo stored yet — upload one in the Photo tab, or use Get User Photo first.")
+	command_row = frappe.new_doc("COSEC Command Queue")
+	command_row.device = device
+	command_row.cmd_id = "9 - Set User Photo"
+	command_row.parameters = frappe.as_json({
+		"user-id": employee_doc.cosec_user_id,
+		"photo-format": int((employee_doc.photo_format or "0 - jpeg").split(" - ")[0]),
+		"data": employee_doc.set_user_photo_data,
+	})
+	command_row.insert(ignore_permissions=True)
+	frappe.db.commit()
+	return command_row.name
 
 
 def sync_status_from_queue_updates():
 	"""Flips a COSEC Employee Device Assignment row's status forward once
 	its queued entry has genuinely reached the device. Queries the child
-	table directly (it's a real table of its own) rather than loading
-	every parent COSEC Employee doc, and uses update_modified=False since
-	these are routine status fields, not something needing conflict
-	protection against a concurrent editor."""
-	for row in frappe.get_all("COSEC Employee Device Assignment", filters={"status": "User Push Queued"}, fields=["name", "last_config_queue"]):
-		if row.last_config_queue and frappe.db.get_value("COSEC Config Queue", row.last_config_queue, "status") in ("Sent", "Done"):
+	table directly rather than loading every parent COSEC Employee doc,
+	using update_modified=False since these are routine status fields."""
+	for row in frappe.get_all("COSEC Employee Device Assignment", filters={"status": "User Push Queued"}, fields=["name", "parent"]):
+		last_config = frappe.db.get_value(
+			"COSEC Config Queue", {"device": frappe.db.get_value("COSEC Employee Device Assignment", row.name, "device")},
+			"status", order_by="creation desc",
+		)
+		if last_config in ("Sent", "Done"):
 			frappe.db.set_value("COSEC Employee Device Assignment", row.name, "status", "User Pushed", update_modified=False)
 
-	for row in frappe.get_all("COSEC Employee Device Assignment", filters={"status": "Enroll Queued"}, fields=["name", "last_command_queue"]):
-		if row.last_command_queue and frappe.db.get_value("COSEC Command Queue", row.last_command_queue, "status") in ("Sent", "Done"):
+	for row in frappe.get_all("COSEC Employee Device Assignment", filters={"status": "Enroll Queued"}, fields=["name", "device"]):
+		last_command = frappe.db.get_value("COSEC Command Queue", {"device": row.device, "cmd_id": "1 - Enroll Credential"}, "status", order_by="creation desc")
+		if last_command in ("Sent", "Done"):
 			frappe.db.set_value("COSEC Employee Device Assignment", row.name, "status", "Enrolled", update_modified=False)
 
-	for row in frappe.get_all("COSEC Employee Device Assignment", filters={"status": "Delete Queued"}, fields=["name", "last_command_queue"]):
-		if row.last_command_queue and frappe.db.get_value("COSEC Command Queue", row.last_command_queue, "status") in ("Sent", "Done"):
+	for row in frappe.get_all("COSEC Employee Device Assignment", filters={"status": "Delete Queued"}, fields=["name", "device"]):
+		last_command = frappe.db.get_value("COSEC Command Queue", {"device": row.device, "cmd_id": "2 - Delete Credential"}, "status", order_by="creation desc")
+		if last_command in ("Sent", "Done"):
 			frappe.db.set_value("COSEC Employee Device Assignment", row.name, "status", "Not Enrolled", update_modified=False)
 
 	frappe.db.commit()

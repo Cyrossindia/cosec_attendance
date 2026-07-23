@@ -1,0 +1,32 @@
+{
+ "doctype": "DocType",
+ "name": "COSEC Raw Checkin",
+ "module": "COSEC Attendance",
+ "custom": 0,
+ "istable": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "autoname": "hash",
+ "title_field": "employee",
+ "sort_field": "event_datetime",
+ "sort_order": "DESC",
+ "fields": [
+  {"fieldname": "employee", "fieldtype": "Link", "label": "Employee", "options": "COSEC Employee", "reqd": 1, "in_list_view": 1, "in_standard_filter": 1},
+  {"fieldname": "device", "fieldtype": "Link", "label": "Device", "options": "COSEC Device", "reqd": 1, "in_list_view": 1, "in_standard_filter": 1},
+  {"fieldname": "column_break_rc1", "fieldtype": "Column Break"},
+  {"fieldname": "event_datetime", "fieldtype": "Datetime", "label": "Punch Date/Time", "reqd": 1, "in_list_view": 1},
+  {"fieldname": "log_type", "fieldtype": "Select", "label": "Log Type", "in_list_view": 1, "in_standard_filter": 1, "options": "IN\nOUT"},
+  {"fieldname": "section_break_rc1", "fieldtype": "Section Break", "collapsible": 1},
+  {"fieldname": "seq_no", "fieldtype": "Data", "label": "Sequence No", "description": "Used for de-duplication if the device re-sends this punch."},
+  {"fieldname": "special_function_code", "fieldtype": "Select", "label": "Special Function Code",
+   "options": "\n1 - Official Work IN\n2 - Official Work OUT\n5 - Regular IN\n6 - Regular OUT\n7 - Break End\n8 - Break Start"},
+  {"fieldname": "column_break_rc2", "fieldtype": "Column Break"},
+  {"fieldname": "synced_to_hr", "fieldtype": "Check", "label": "Synced to HR Employee Checkin", "read_only": 1, "default": "0"},
+  {"fieldname": "source_device_event", "fieldtype": "Link", "label": "Source COSEC Device Event", "options": "COSEC Device Event", "read_only": 1}
+ ],
+ "permissions": [
+  {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "print": 1, "report": 1, "export": 1},
+  {"role": "COSEC Attendance Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "print": 1, "report": 1, "export": 1},
+  {"role": "COSEC Attendance User", "read": 1, "report": 1}
+ ]
+}
