@@ -526,7 +526,7 @@ def enroll_credential(employee_doc, device, cred_type, count=1):
 	}
 	# Only the count relevant to the chosen credential type is meaningful;
 	# send it under whichever key matches.
-	count_key = {"1": "card-no", "2": "card-no", "3": "finger-no", "4": "face-no"}.get(cred_type_number, "finger-no")
+	count_key = {"1": "card-no", "2": "card-no", "3": "finger-no", "6": "face-no"}.get(cred_type_number, "finger-no")
 	params[count_key] = count or 1
 	if _uses_xml_format(device):
 		params["format"] = 1
@@ -544,11 +544,14 @@ def enroll_credential(employee_doc, device, cred_type, count=1):
 
 
 def get_credential(employee_doc, device, cred_type):
-	"""Pulls the credential template FROM the device and stores it as a
-	COSEC Credential record (via the existing capture logic in
-	push_api.py's updatecmd(), unaffected by this dialog-based rework)."""
+	"""Pulls the credential template FROM the device and stores it directly
+	on this COSEC Employee record's Finger/Face template fields (or
+	Card 1/2), via push_api.py's updatecmd() handling."""
 	cred_type_number = cred_type.split(" - ")[0]
-	index_field_map = {"1": "card-no", "3": "finger-no", "4": "face-no"}
+	# Uses the SIMPLE cred-type set (1-Card, 2-Finger, 4-Face), same as
+	# Delete/Set/Delete All/Get Count -- different numbering from Enroll's
+	# own set (which uses 3 for Finger, 6 for Face).
+	index_field_map = {"1": "card-no", "2": "finger-no", "4": "face-no"}
 	index_key = index_field_map.get(cred_type_number, "finger-no")
 	params = {"cred-type": int(cred_type_number), index_key: 0}  # 0 = all
 
@@ -562,33 +565,41 @@ def get_credential(employee_doc, device, cred_type):
 
 
 def set_credential(employee_doc, device, cred_type):
-	"""Pushes the employee's already-stored COSEC Credential (matching
+	"""Pushes the employee's already-stored template/card value (matching
 	cred_type) TO the chosen device -- the reverse direction of Get
-	Credential. Looks up the most recently synced Active credential of
-	that type for this employee."""
+	Credential / Enroll. Reads directly from COSEC Employee's own fields
+	(Credentials tab for Finger/Face, User Configuration tab for Card),
+	no separate doctype involved."""
 	cred_type_number = cred_type.split(" - ")[0]
-	credential_name = frappe.db.get_value(
-		"COSEC Credential",
-		{"employee": employee_doc.name, "cred_type": ["like", f"{cred_type_number} -%"], "status": "Active"},
-		"name",
-		order_by="last_synced desc",
-	)
-	if not credential_name:
-		frappe.throw(f"No stored credential of type '{cred_type}' found for this employee — use Get Credential first, or Enroll directly on this device.")
-
-	credential_doc = frappe.get_doc("COSEC Credential", credential_name)
-	if not credential_doc.template_data:
-		frappe.throw(f"The stored credential {credential_name} has no template data to send.")
 
 	command_row = frappe.new_doc("COSEC Command Queue")
 	command_row.device = device
 	command_row.cmd_id = "4 - Set Credential"
-	command_row.parameters = frappe.as_json({
+	params = {
 		"cred-type": int(cred_type_number),
 		"user-id": employee_doc.cosec_user_id,
-		"finger-no": 1, "face-no": 1,
-		"data-1": credential_doc.template_data,
-	})
+	}
+
+	if cred_type_number == "2":  # Finger
+		if not employee_doc.finger_template_data:
+			frappe.throw("No stored Finger template found for this employee — use Get Credential or Enroll first.")
+		params["finger-no"] = 1
+		params["data-1"] = employee_doc.finger_template_data
+	elif cred_type_number == "4":  # Face
+		if not employee_doc.face_template_data:
+			frappe.throw("No stored Face template found for this employee — use Get Credential or Enroll first.")
+		params["face-no"] = 1
+		params["data-1"] = employee_doc.face_template_data
+	elif cred_type_number == "1":  # Card
+		if not employee_doc.card_1:
+			frappe.throw("No stored Card value found for this employee (Card 1 is blank) — enroll a card first.")
+		params["card-1"] = employee_doc.card_1
+		if employee_doc.card_2:
+			params["card-2"] = employee_doc.card_2
+	else:
+		frappe.throw(f"Unsupported credential type for Set Credential: {cred_type}")
+
+	command_row.parameters = frappe.as_json(params)
 	command_row.insert(ignore_permissions=True)
 	frappe.db.commit()
 	return command_row.name
@@ -730,7 +741,16 @@ def sync_status_from_queue_updates():
 
 	for row in frappe.get_all("COSEC Employee Device Assignment", filters={"status": "Enroll Queued"}, fields=["name", "device"]):
 		last_command = frappe.db.get_value("COSEC Command Queue", {"device": row.device, "cmd_id": "1 - Enroll Credential"}, "status", order_by="creation desc")
-		if last_command in ("Sent", "Done"):
+		# Only "Done" (a genuine updatecmd confirmation) counts here -- "Sent"
+		# just means the device fetched the command via getcmd, which
+		# happens almost immediately on its poll cycle, well before it's
+		# had any chance to prompt for and receive the physical
+		# finger/face scan. Treating "Sent" as sufficient (as the other
+		# checks below still reasonably do, since those don't involve
+		# waiting on a person to physically act) was flipping this to
+		# "Enrolled" the moment the device merely picked up the command,
+		# not when it actually confirmed success.
+		if last_command == "Done":
 			frappe.db.set_value("COSEC Employee Device Assignment", row.name, "status", "Enrolled", update_modified=False)
 
 	for row in frappe.get_all("COSEC Employee Device Assignment", filters={"status": "Delete Queued"}, fields=["name", "device"]):
@@ -741,76 +761,50 @@ def sync_status_from_queue_updates():
 	frappe.db.commit()
 
 
-def restore_credential(credential_doc):
-	"""Re-pushes a single previously-captured template (from
-	COSEC Credential.template_data) to the device it was originally
-	enrolled on, via Set Credential. Use this after a device factory-reset
-	or replacement -- no physical re-enrollment needed, as long as the
-	template was captured here when it was originally enrolled."""
-	if not credential_doc.template_data:
-		frappe.throw(
-			f"{credential_doc.name} has no stored template_data — it may have been captured before "
-			"the Enroll-response capture fix, or this credential type doesn't return template data "
-			"(e.g. Card). Nothing to restore."
-		)
-	if not credential_doc.enrolled_on_device:
-		frappe.throw("This credential has no 'Enrolled On Device' set — cannot determine where to restore it to.")
-
-	employee = frappe.get_doc("COSEC Employee", credential_doc.employee)
-	cred_type_number = credential_doc.cred_type.split(" - ")[0]
-
-	command_row = frappe.new_doc("COSEC Command Queue")
-	command_row.device = credential_doc.enrolled_on_device
-	command_row.cmd_id = "4 - Set Credential"
-	command_row.parameters = frappe.as_json({
-		"cred-type": int(cred_type_number),
-		"user-id": employee.cosec_user_id,
-		"finger-no": 1, "palm-no": 1, "face-no": 1,
-		"data-1": credential_doc.template_data,
-	})
-	command_row.insert(ignore_permissions=True)
-	frappe.db.commit()
-	return command_row.name
+def restore_credential(employee_doc, device, cred_type):
+	"""Re-pushes a single previously-captured template/card value (stored
+	directly on the employee record) to the given device, via Set
+	Credential. Use this after a device factory-reset or replacement --
+	no physical re-enrollment needed, as long as the value was captured
+	here when it was originally enrolled. Thin wrapper around
+	set_credential -- kept as its own name for clarity when called from
+	the bulk disaster-recovery path below."""
+	return set_credential(employee_doc, device, cred_type)
 
 
 def restore_all_credentials(device_doc):
-	"""Bulk disaster-recovery: re-pushes EVERY employee's stored credential
-	template to this device via Set Credential, for every employee who has
-	a COSEC Employee Device Assignment row pointing at this device.
-	Intended for the scenario the user described: device gets
-	factory-defaulted (via Default Device, or physically), and rather than
-	re-enrolling every employee in person, previously-captured templates
-	are pushed back automatically.
+	"""Bulk disaster-recovery: re-pushes every employee's stored
+	Finger/Face template and Card value to this device via Set Credential,
+	for every employee assigned to it. Intended for the scenario the user
+	described: device gets factory-defaulted (via Default Device, or
+	physically), and rather than re-enrolling every employee in person,
+	previously-captured values are pushed back automatically.
 
 	Returns (queued_count, skipped_count, skipped_reasons).
 	"""
 	assignment_rows = frappe.get_all(
 		"COSEC Employee Device Assignment",
 		filters={"device": device_doc.name},
-		fields=["name", "parent as employee", "cred_type"],
+		fields=["parent as employee"],
 	)
 
 	queued = 0
 	skipped = []
+	CRED_TYPES_TO_TRY = [("2 - Finger", "finger_template_data"), ("4 - Face", "face_template_data"), ("1 - Card", "card_1")]
 	for row in assignment_rows:
-		credential_name = frappe.db.get_value(
-			"COSEC Credential",
-			{"employee": row.employee, "enrolled_on_device": device_doc.name, "status": "Active"},
-			"name",
-			order_by="last_synced desc",
-		)
-		if not credential_name:
-			skipped.append(f"{row.employee}: no stored credential found")
-			continue
-		credential_doc = frappe.get_doc("COSEC Credential", credential_name)
-		if not credential_doc.template_data:
-			skipped.append(f"{row.employee}: stored credential has no template_data")
-			continue
-		try:
-			restore_credential(credential_doc)
-			queued += 1
-		except Exception:
-			skipped.append(f"{row.employee}: {frappe.get_traceback()}")
+		employee_doc = frappe.get_doc("COSEC Employee", row.employee)
+		found_any = False
+		for cred_type_label, source_field in CRED_TYPES_TO_TRY:
+			if not employee_doc.get(source_field):
+				continue
+			found_any = True
+			try:
+				restore_credential(employee_doc, device_doc.name, cred_type_label)
+				queued += 1
+			except Exception:
+				skipped.append(f"{row.employee} ({cred_type_label}): {frappe.get_traceback()}")
+		if not found_any:
+			skipped.append(f"{row.employee}: no stored Finger/Face/Card value found")
 
 	return queued, len(skipped), skipped
 

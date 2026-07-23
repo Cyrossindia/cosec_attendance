@@ -5,7 +5,7 @@ const ENROLL_CRED_TYPES = [
 	{ label: "Read-Only Card", value: "1 - Read-Only Card" },
 	{ label: "Smart Card", value: "2 - Smart Card" },
 	{ label: "Finger", value: "3 - Finger" },
-	{ label: "Face", value: "4 - Face" },
+	{ label: "Face", value: "6 - Face" },
 ];
 const SIMPLE_CRED_TYPES = [
 	{ label: "Card", value: "1 - Card" },
