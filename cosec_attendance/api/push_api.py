@@ -153,6 +153,19 @@ def _uses_xml(device) -> bool:
 	return device.response_format == "XML (1)"
 
 
+def _fix_base64_spaces(value: str) -> str:
+	"""Base64 uses '+' as one of its characters, but in a URL query string
+	'+' is the standard encoding for a literal space -- if the device (or
+	whatever's in between) doesn't properly percent-encode '+' as %2B
+	before sending base64 data as part of a query string, every '+' in the
+	original data arrives here as a space instead, corrupting it. A
+	genuine base64 string never legitimately contains a space, so it's
+	safe to assume any space we see was originally a '+' and restore it."""
+	if not value:
+		return value
+	return value.replace(" ", "+")
+
+
 def _resolve_employee(field_1: str | None, field_5: str | None):
 	if field_5:
 		name = frappe.db.get_value("COSEC Employee", {"cosec_user_id": field_5}, "name")
@@ -288,6 +301,15 @@ def updatecmd():
 		# photo itself in 'data'.
 		if cmd_id in ("1", "3") and status == "1" and extra:
 			_store_credential_from_response(row, extra)
+			if cmd_id == "1":
+				# Auto-fire a Get Credential right after a confirmed
+				# successful Enroll, so the just-enrolled credential is
+				# reliably re-synced via a real Get Credential round-trip
+				# rather than depending solely on whatever the Enroll
+				# response itself happened to include. The manual "Get
+				# Credential" button remains available any time afterward
+				# for an on-demand manual refresh.
+				_queue_get_credential_after_enroll(row)
 		elif cmd_id in ("2", "5") and status == "1":
 			_mark_credentials_deleted(row)
 		elif cmd_id == "6" and status == "1" and extra:
@@ -345,7 +367,8 @@ def _store_photo_from_response(command_row, extra: dict):
 	employee = frappe.db.get_value("COSEC Employee", {"cosec_user_id": user_id}, "name")
 	if not employee:
 		return
-	frappe.db.set_value("COSEC Employee", employee, "set_user_photo_data", extra["data"], update_modified=False)
+	photo_data = _fix_base64_spaces(extra["data"])
+	frappe.db.set_value("COSEC Employee", employee, "set_user_photo_data", photo_data, update_modified=False)
 
 
 def _store_credential_count_from_response(command_row, extra: dict):
@@ -410,6 +433,7 @@ def _store_credential_from_response(command_row, extra: dict):
 			template = extra.get(f"data-{slot}")
 			if not template:
 				continue
+			template = _fix_base64_spaces(template)
 			existing = frappe.db.get_value(child_doctype, {"parent": employee, "slot_no": slot}, "name")
 			if existing:
 				frappe.db.set_value(child_doctype, existing, {"template_data": template, "last_synced": now}, update_modified=False)
@@ -430,13 +454,60 @@ def _store_credential_from_response(command_row, extra: dict):
 	elif face_value:
 		_store_slots("COSEC Face Template", "face-no")
 	elif card_value_type:
-		# Card / Smart Card -- fills Card 1 first, then Card 2 on a
-		# subsequent card enrollment, rather than requiring manual entry.
-		card_value = extra.get("card-1") or extra.get("card-no") or extra.get("data-1")
-		if card_value:
-			current_card_1 = frappe.db.get_value("COSEC Employee", employee, "card_1")
-			target_field = "card_1" if not current_card_1 else "card_2"
-			frappe.db.set_value("COSEC Employee", employee, target_field, card_value, update_modified=False)
+		# Card / Smart Card -- positional mapping: whatever the DEVICE
+		# calls card-1 always goes to our card_1 field, card-2 always to
+		# card_2 -- NOT "whichever of our fields happens to be blank",
+		# which was the previous (wrong) behavior and could put a card in
+		# the wrong slot depending on what was already stored.
+		updates = {}
+		if extra.get("card-1"):
+			updates["card_1"] = extra["card-1"]
+		if extra.get("card-2"):
+			updates["card_2"] = extra["card-2"]
+		if not updates:
+			# Fallback for responses that don't distinguish card-1/card-2
+			# (e.g. only send card-no/data-1) -- keep the old
+			# fill-whichever-is-blank behavior only as a last resort.
+			fallback = extra.get("card-no") or extra.get("data-1")
+			if fallback:
+				current_card_1 = frappe.db.get_value("COSEC Employee", employee, "card_1")
+				updates["card_1" if not current_card_1 else "card_2"] = fallback
+		if updates:
+			frappe.db.set_value("COSEC Employee", employee, updates, update_modified=False)
+
+
+def _queue_get_credential_after_enroll(enroll_command_row):
+	"""Queues a Get Credential command for the same employee/device/
+	credential type right after a confirmed successful Enroll, so the
+	credential is reliably re-synced via a real round-trip rather than
+	depending solely on whatever the Enroll response itself included.
+
+	IMPORTANT: Enroll's cred-type numbering (1,2,3-Finger,6-Face) differs
+	from Get Credential's (1,2-Finger,4-Face) -- map between them."""
+	params = json.loads(enroll_command_row.parameters) if enroll_command_row.parameters else {}
+	user_id = params.get("user-id")
+	enroll_cred_type = str(params.get("cred-type", ""))
+	if not user_id or not enroll_cred_type:
+		return
+
+	# Enroll cred-type -> Get Credential (simple) cred-type
+	simple_cred_type_map = {"1": "1", "2": "1", "3": "2", "6": "4"}
+	simple_cred_type = simple_cred_type_map.get(enroll_cred_type)
+	if not simple_cred_type:
+		return
+
+	index_field_map = {"1": "card-no", "2": "finger-no", "4": "face-no"}
+	index_key = index_field_map.get(simple_cred_type, "finger-no")
+
+	get_cred_row = frappe.new_doc("COSEC Command Queue")
+	get_cred_row.device = enroll_command_row.device
+	get_cred_row.cmd_id = "3 - Get Credential"
+	get_cred_params = {"cred-type": int(simple_cred_type), "user-id": user_id, index_key: 0}
+	if simple_cred_type == "4":  # Face requires format=1 (XML) per the manual
+		get_cred_params["format"] = 1
+	get_cred_row.parameters = frappe.as_json(get_cred_params)
+	get_cred_row.insert(ignore_permissions=True)
+	frappe.db.commit()
 
 
 def getconfig():
