@@ -1,5 +1,6 @@
 {
  "doctype": "DocType",
+ "allow_import": 1,
  "name": "COSEC Employee",
  "module": "COSEC Attendance",
  "custom": 0,

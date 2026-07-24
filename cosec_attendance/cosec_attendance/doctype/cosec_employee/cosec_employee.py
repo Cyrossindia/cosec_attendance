@@ -101,3 +101,25 @@ class COSECEmployee(Document):
 		from cosec_attendance.device_provisioning import set_user_photo
 
 		return set_user_photo(self, device)
+
+	@frappe.whitelist()
+	def assign_devices(self, devices):
+		"""Adds a Devices-tab row for each given device, skipping any this
+		employee is already assigned to. Used by the bulk 'Assign Device(s)'
+		action on the COSEC Employee list view."""
+		if isinstance(devices, str):
+			devices = frappe.parse_json(devices)
+
+		existing = {row.device for row in (self.device_assignments or [])}
+		added = 0
+		for device in devices:
+			if device in existing:
+				continue
+			self.append("device_assignments", {"device": device, "status": "Not Enrolled"})
+			added += 1
+
+		if added:
+			self.save(ignore_permissions=True)
+			frappe.db.commit()
+		return added
+
