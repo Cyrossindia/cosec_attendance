@@ -7,6 +7,25 @@ from frappe.model.document import Document
 
 class COSECEmployee(Document):
 	@frappe.whitelist()
+	def convert_photo_to_base64(self):
+		"""Reads the file attached in photo_upload directly via Frappe's own
+		File doctype and returns it base64-encoded. Done server-side rather
+		than via client-side fetch()/FileReader, which proved unreliable
+		(likely fighting private-file auth/CORS specifics in the browser) --
+		reading the file directly through Frappe's own File API sidesteps
+		all of that."""
+		import base64
+
+		if not self.photo_upload:
+			frappe.throw("No photo attached in 'Upload Photo' yet.")
+
+		file_doc = frappe.get_doc("File", {"file_url": self.photo_upload})
+		content = file_doc.get_content()
+		if isinstance(content, str):
+			content = content.encode("utf-8")
+		return base64.b64encode(content).decode("ascii")
+
+	@frappe.whitelist()
 	def push_user_to_all_devices(self):
 		from cosec_attendance.device_provisioning import push_user_to_all_devices
 

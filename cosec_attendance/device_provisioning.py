@@ -572,11 +572,11 @@ def get_credential(employee_doc, device, cred_type):
 
 
 def set_credential(employee_doc, device, cred_type):
-	"""Pushes the employee's already-stored template/card value (matching
-	cred_type) TO the chosen device -- the reverse direction of Get
-	Credential / Enroll. Reads directly from COSEC Employee's own fields
-	(Credentials tab for Finger/Face, User Configuration tab for Card),
-	no separate doctype involved."""
+	"""Pushes the employee's already-stored template/card value(s) TO the
+	chosen device -- the reverse direction of Get Credential / Enroll.
+	Reads directly from COSEC Employee's finger_templates/face_templates
+	child tables (or card_1/card_2), sending every stored slot in one Set
+	Credential command (its own spec supports multiple data-N fields)."""
 	cred_type_number = cred_type.split(" - ")[0]
 
 	command_row = frappe.new_doc("COSEC Command Queue")
@@ -588,15 +588,17 @@ def set_credential(employee_doc, device, cred_type):
 	}
 
 	if cred_type_number == "2":  # Finger
-		if not employee_doc.finger_template_data:
-			frappe.throw("No stored Finger template found for this employee — use Get Credential or Enroll first.")
-		params["finger-no"] = 1
-		params["data-1"] = employee_doc.finger_template_data
+		if not employee_doc.finger_templates:
+			frappe.throw("No stored Finger templates found for this employee — use Get Credential or Enroll first.")
+		params["finger-no"] = len(employee_doc.finger_templates)
+		for row in employee_doc.finger_templates:
+			params[f"data-{row.slot_no}"] = row.template_data
 	elif cred_type_number == "4":  # Face
-		if not employee_doc.face_template_data:
-			frappe.throw("No stored Face template found for this employee — use Get Credential or Enroll first.")
-		params["face-no"] = 1
-		params["data-1"] = employee_doc.face_template_data
+		if not employee_doc.face_templates:
+			frappe.throw("No stored Face templates found for this employee — use Get Credential or Enroll first.")
+		params["face-no"] = len(employee_doc.face_templates)
+		for row in employee_doc.face_templates:
+			params[f"data-{row.slot_no}"] = row.template_data
 	elif cred_type_number == "1":  # Card
 		if not employee_doc.card_1:
 			frappe.throw("No stored Card value found for this employee (Card 1 is blank) — enroll a card first.")
@@ -797,7 +799,7 @@ def restore_all_credentials(device_doc):
 
 	queued = 0
 	skipped = []
-	CRED_TYPES_TO_TRY = [("2 - Finger", "finger_template_data"), ("4 - Face", "face_template_data"), ("1 - Card", "card_1")]
+	CRED_TYPES_TO_TRY = [("2 - Finger", "finger_templates"), ("4 - Face", "face_templates"), ("1 - Card", "card_1")]
 	for row in assignment_rows:
 		employee_doc = frappe.get_doc("COSEC Employee", row.employee)
 		found_any = False

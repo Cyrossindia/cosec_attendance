@@ -361,36 +361,57 @@
    "options": "<p>Use the <b>Enroll Credential</b>, <b>Get Credential</b>, <b>Set Credential</b>, <b>Delete Credential</b>, <b>Delete All Credentials</b>, and <b>Delete User</b> buttons above to manage credentials \u2014 each opens a dialog to pick the device and credential type at the time you use it. Retrieved templates are stored directly below and used automatically by Set Credential.</p>"
   },
   {
+   "fieldname": "section_break_cred_counts",
+   "fieldtype": "Section Break",
+   "label": "Credential Counts"
+  },
+  {
+   "fieldname": "card_credential_count",
+   "fieldtype": "Int",
+   "label": "Card Count",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_credcount1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "finger_credential_count",
+   "fieldtype": "Int",
+   "label": "Finger Count",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_credcount2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "face_credential_count",
+   "fieldtype": "Int",
+   "label": "Face Count",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_break_cred_finger",
    "fieldtype": "Section Break",
-   "label": "Finger"
+   "label": "Finger Templates (up to 10)"
   },
   {
-   "fieldname": "finger_template_data",
-   "fieldtype": "Long Text",
-   "label": "Stored Finger Template (base64)"
-  },
-  {
-   "fieldname": "finger_template_synced",
-   "fieldtype": "Datetime",
-   "label": "Last Synced",
-   "read_only": 1
+   "fieldname": "finger_templates",
+   "fieldtype": "Table",
+   "label": "Finger Templates",
+   "options": "COSEC Finger Template"
   },
   {
    "fieldname": "section_break_cred_face",
    "fieldtype": "Section Break",
-   "label": "Face"
+   "label": "Face Templates (up to 10)"
   },
   {
-   "fieldname": "face_template_data",
-   "fieldtype": "Long Text",
-   "label": "Stored Face Template (base64)"
-  },
-  {
-   "fieldname": "face_template_synced",
-   "fieldtype": "Datetime",
-   "label": "Last Synced",
-   "read_only": 1
+   "fieldname": "face_templates",
+   "fieldtype": "Table",
+   "label": "Face Templates",
+   "options": "COSEC Face Template"
   },
   {
    "fieldname": "tab_photo",

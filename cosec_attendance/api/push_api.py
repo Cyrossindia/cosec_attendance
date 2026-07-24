@@ -283,11 +283,14 @@ def updatecmd():
 
 		# Enroll (1) and Get Credential (3) responses carry template data —
 		# capture it. Delete (2) and Delete All (5) responses mark existing
-		# credential records as Deleted instead.
+		# credential records as Deleted instead. Get Credential Count (6)
+		# carries cred-count-* fields.
 		if cmd_id in ("1", "3") and status == "1" and extra:
 			_store_credential_from_response(row, extra)
 		elif cmd_id in ("2", "5") and status == "1":
 			_mark_credentials_deleted(row)
+		elif cmd_id == "6" and status == "1" and extra:
+			_store_credential_count_from_response(row, extra)
 
 	cmd_pending = frappe.db.exists("COSEC Command Queue", {"device": serial_no, "status": "Pending"})
 	frappe.db.commit()
@@ -300,22 +303,13 @@ def updatecmd():
 
 def _mark_credentials_deleted(command_row):
 	"""Handle Delete Credential (cmd-id 2) and Delete All Credentials
-	(cmd-id 5) responses by clearing the matching stored template field(s)
+	(cmd-id 5) responses by clearing the matching stored template slot(s)
 	on COSEC Employee. Delete All Credentials has no user-id (it's
-	device-wide per the manual) -- in that case, clear the field for every
-	employee assigned to this device."""
+	device-wide per the manual) -- in that case, clear for every employee
+	assigned to this device."""
 	params = json.loads(command_row.parameters) if command_row.parameters else {}
 	user_id = params.get("user-id")
-	cred_type_number = str(params.get("cred-type", ""))
-
-	# NOTE: Delete Credential / Delete All Credentials use the SIMPLE
-	# cred-type numbering (1-Card, 2-Finger, 4-Face -- Palm/3 removed),
-	# which is DIFFERENT from Enroll's own numbering (1,2,3-Finger,6-Face).
-	# Mixing these up was a real bug found via live testing.
-	field_map = {"2": "finger_template_data", "4": "face_template_data"}
-	sync_field_map = {"2": "finger_template_synced", "4": "face_template_synced"}
-	target_field = field_map.get(cred_type_number)
-	sync_field = sync_field_map.get(cred_type_number)
+	cred_type_number = str(params.get("cred-type", ""))  # simple set: 1-Card,2-Finger,4-Face
 
 	if user_id:
 		employee = frappe.db.get_value("COSEC Employee", {"cosec_user_id": user_id}, "name")
@@ -323,31 +317,24 @@ def _mark_credentials_deleted(command_row):
 			return
 		employees = [employee]
 	else:
-		# Delete All Credentials: device-wide, no user-id -- clear for
-		# every employee assigned to this device.
 		employees = frappe.get_all(
 			"COSEC Employee Device Assignment", filters={"device": command_row.device}, pluck="parent"
 		)
 
 	for emp in employees:
-		if cred_type_number in ("1", "2"):
-			# Card / Smart Card -- clearing on delete isn't automatic here,
-			# since card_1/card_2 don't distinguish which slot this delete
-			# targeted; left as a manual edit if the admin wants to clear it.
-			continue
-		if target_field:
-			updates = {target_field: ""}
-			if sync_field:
-				updates[sync_field] = None
-			frappe.db.set_value("COSEC Employee", emp, updates, update_modified=False)
+		if cred_type_number == "2":
+			frappe.db.delete("COSEC Finger Template", {"parent": emp})
+		elif cred_type_number == "4":
+			frappe.db.delete("COSEC Face Template", {"parent": emp})
+		# Card (1): clearing card_1/card_2 on delete isn't automatic here,
+		# since a delete doesn't specify which slot -- left as a manual
+		# edit if the admin wants to clear it.
 
 
-def _store_credential_from_response(command_row, extra: dict):
-	"""Stores a successful Enroll/Get Credential response directly onto the
-	COSEC Employee record -- no separate doctype. Finger and Face
-	templates go into their own storage fields (Credentials tab); Card and
-	Smart Card values go into the existing card_1/card_2 fields, since a
-	card is just a number, not a template needing its own storage."""
+def _store_credential_count_from_response(command_row, extra: dict):
+	"""Handle Get Credential Count (cmd-id 6) responses -- captures
+	cred-count-card/finger/face into COSEC Employee's read-only count
+	fields."""
 	params = json.loads(command_row.parameters) if command_row.parameters else {}
 	user_id = params.get("user-id")
 	if not user_id:
@@ -356,22 +343,76 @@ def _store_credential_from_response(command_row, extra: dict):
 	if not employee:
 		return
 
-	template = extra.get("data-1") or ""
-	cred_type_number = str(params.get("cred-type", ""))
+	updates = {}
+	if "cred-count-card" in extra:
+		updates["card_credential_count"] = extra["cred-count-card"]
+	if "cred-count-finger" in extra:
+		updates["finger_credential_count"] = extra["cred-count-finger"]
+	if "cred-count-face" in extra:
+		updates["face_credential_count"] = extra["cred-count-face"]
+	if updates:
+		frappe.db.set_value("COSEC Employee", employee, updates, update_modified=False)
 
-	if cred_type_number == "3" and template:  # Finger (Enroll's numbering)
-		frappe.db.set_value(
-			"COSEC Employee", employee,
-			{"finger_template_data": template, "finger_template_synced": frappe.utils.now()},
-			update_modified=False,
-		)
-	elif cred_type_number == "6" and template:  # Face (Enroll's numbering: 1,2,3,4,6 -- 4 is Palm, not used here)
-		frappe.db.set_value(
-			"COSEC Employee", employee,
-			{"face_template_data": template, "face_template_synced": frappe.utils.now()},
-			update_modified=False,
-		)
-	elif cred_type_number in ("1", "2"):
+
+def _store_credential_from_response(command_row, extra: dict):
+	"""Stores a successful Enroll (cmd-id 1) or Get Credential (cmd-id 3)
+	response into the right slot(s) of COSEC Employee's finger_templates /
+	face_templates child tables (or card_1/card_2 for Card types).
+
+	IMPORTANT: Enroll and Get Credential use DIFFERENT cred-type numbering
+	schemes per the manual (Enroll: 1,2,3-Finger,6-Face; Get Credential:
+	1,2-Finger,4-Face) -- which one applies depends on command_row.cmd_id.
+
+	Get Credential requests are always sent with index=0 ("all") in this
+	app, so a Finger/Face response's finger-no/face-no field is a COUNT of
+	templates provided (in data-1..data-N), not a single index -- store
+	each into slots 1..N. Enroll responses, by contrast, carry a single
+	freshly-enrolled credential; its own finger-no/face-no there reflects
+	how many were JUST enrolled starting from slot 1 (this app enrolls
+	starting from slot 1 each time, so the same 1..N slot-filling logic
+	applies equally to both cases)."""
+	params = json.loads(command_row.parameters) if command_row.parameters else {}
+	user_id = params.get("user-id")
+	if not user_id:
+		return
+	employee = frappe.db.get_value("COSEC Employee", {"cosec_user_id": user_id}, "name")
+	if not employee:
+		return
+
+	is_enroll = command_row.cmd_id.startswith("1 -")
+	cred_type_number = str(params.get("cred-type", ""))
+	finger_value = cred_type_number == ("3" if is_enroll else "2")
+	face_value = cred_type_number == ("6" if is_enroll else "4")
+	card_value_type = cred_type_number in ("1", "2") and not finger_value and not face_value
+
+	def _store_slots(child_doctype, count_field_in_response):
+		count = int(extra.get(count_field_in_response) or 1)
+		count = max(1, min(count, 10))
+		now = frappe.utils.now()
+		for slot in range(1, count + 1):
+			template = extra.get(f"data-{slot}")
+			if not template:
+				continue
+			existing = frappe.db.get_value(child_doctype, {"parent": employee, "slot_no": slot}, "name")
+			if existing:
+				frappe.db.set_value(child_doctype, existing, {"template_data": template, "last_synced": now}, update_modified=False)
+			else:
+				new_row = frappe.get_doc({
+					"doctype": child_doctype,
+					"parent": employee,
+					"parenttype": "COSEC Employee",
+					"parentfield": "finger_templates" if child_doctype == "COSEC Finger Template" else "face_templates",
+					"slot_no": slot,
+					"template_data": template,
+					"last_synced": now,
+				})
+				new_row.insert(ignore_permissions=True)
+
+	if finger_value:
+		_store_slots("COSEC Finger Template", "finger-no")
+	elif face_value:
+		_store_slots("COSEC Face Template", "face-no")
+	elif card_value_type:
 		# Card / Smart Card -- fills Card 1 first, then Card 2 on a
 		# subsequent card enrollment, rather than requiring manual entry.
 		card_value = extra.get("card-1") or extra.get("card-no") or extra.get("data-1")
@@ -381,10 +422,6 @@ def _store_credential_from_response(command_row, extra: dict):
 			frappe.db.set_value("COSEC Employee", employee, target_field, card_value, update_modified=False)
 
 
-# ---------------------------------------------------------------------------
-# 4. Get Configuration / Update Configuration
-# ---------------------------------------------------------------------------
-@frappe.whitelist(allow_guest=True)
 def getconfig():
 	_log_call("getconfig")
 	args = frappe.local.form_dict

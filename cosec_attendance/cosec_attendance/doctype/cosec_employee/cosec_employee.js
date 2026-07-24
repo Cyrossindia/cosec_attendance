@@ -302,24 +302,22 @@ frappe.ui.form.on("COSEC Employee", {
 			frm.set_value("photo_format", format_map[ext]);
 		}
 
-		fetch(frm.doc.photo_upload)
-			.then((r) => r.blob())
-			.then((blob) => {
-				const reader = new FileReader();
-				reader.onloadend = () => {
-					const base64 = reader.result.split(",")[1];
-					frm.set_value("set_user_photo_data", base64);
+		// Server-side conversion (reads the file directly via Frappe's own
+		// File API) -- more reliable than client-side fetch()/FileReader,
+		// which ran into private-file auth/CORS issues in the browser.
+		frappe.call({
+			method: "convert_photo_to_base64",
+			doc: frm.doc,
+			freeze: true,
+			freeze_message: __("Converting photo to base64..."),
+			callback: (r) => {
+				if (r.message) {
+					frm.set_value("set_user_photo_data", r.message);
 					frm.save().then(() => {
 						frappe.show_alert({ message: __("Photo converted to base64 and saved."), indicator: "green" });
 					});
-				};
-				reader.readAsDataURL(blob);
-			})
-			.catch(() => {
-				frappe.msgprint(__(
-					"Could not auto-convert the uploaded file to base64 (this can happen depending on browser/file access restrictions). " +
-					"You can paste base64 data directly into 'Photo Data' below instead, or try re-attaching the file."
-				));
-			});
+				}
+			},
+		});
 	},
 });
