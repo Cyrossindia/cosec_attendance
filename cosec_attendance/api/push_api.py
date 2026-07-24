@@ -45,12 +45,47 @@ from werkzeug.wrappers import Response
 DEVICE_TYPE_ARGO_FACE = "8"
 
 
+def _parse_raw_xml_body() -> dict:
+	"""Fallback parser for when the device sends a raw XML POST body
+	instead of a query string / form-encoded POST -- Frappe's form_dict
+	only auto-populates from the latter two, so a raw XML body (likely
+	used for large payloads like Face templates, which may not fit
+	comfortably in a URL query string) would otherwise be read as
+	completely empty. Parses simple flat <api><key>value</key>...</api>
+	structure into a plain dict, tolerating malformed/partial XML."""
+	try:
+		raw = frappe.request.get_data(as_text=True)
+	except Exception:
+		return {}
+	if not raw or "<" not in raw:
+		return {}
+	try:
+		import xml.etree.ElementTree as ET
+		root = ET.fromstring(raw)
+		return {child.tag: (child.text or "") for child in root}
+	except Exception:
+		# Malformed/partial XML (e.g. truncated) -- try a tolerant regex
+		# fallback instead of giving up entirely.
+		import re
+		return dict(re.findall(r"<([\w-]+)\s*>(.*?)</\1\s*>", raw, re.DOTALL))
+
+
+def _get_args() -> dict:
+	"""Returns the incoming request's parameters, whichever form they
+	arrived in -- form_dict (query string / form-encoded POST) if it has
+	anything, otherwise falls back to parsing a raw XML POST body."""
+	args = dict(frappe.local.form_dict)
+	if not args:
+		args = _parse_raw_xml_body()
+	return args
+
+
 def _log_call(endpoint: str):
 	"""Debug aid: record every raw incoming call so we can see exactly which
 	endpoints a real device actually hits and with what parameters, instead
 	of inferring it indirectly from symptoms like a stuck Config Queue."""
 	try:
-		args = dict(frappe.local.form_dict)
+		args = _get_args()
 		entry = frappe.new_doc("COSEC API Call Log")
 		entry.endpoint = endpoint
 		entry.serial_no = args.get("serial-no")
@@ -186,7 +221,7 @@ def _resolve_employee(field_1: str | None, field_5: str | None):
 @frappe.whitelist(allow_guest=True)
 def login():
 	_log_call("login")
-	args = frappe.local.form_dict
+	args = _get_args()
 	serial_no = args.get("serial-no")
 	device_type = args.get("device-type")
 
@@ -221,7 +256,7 @@ def login():
 @frappe.whitelist(allow_guest=True)
 def poll():
 	_log_call("poll")
-	args = frappe.local.form_dict
+	args = _get_args()
 	serial_no = args.get("serial-no")
 
 	if frappe.db.exists("COSEC Device", serial_no):
@@ -250,7 +285,7 @@ def poll():
 @frappe.whitelist(allow_guest=True)
 def getcmd():
 	_log_call("getcmd")
-	args = frappe.local.form_dict
+	args = _get_args()
 	serial_no = args.get("serial-no")
 	device = frappe.get_doc("COSEC Device", serial_no) if frappe.db.exists("COSEC Device", serial_no) else None
 
@@ -275,7 +310,7 @@ def getcmd():
 @frappe.whitelist(allow_guest=True)
 def updatecmd():
 	_log_call("updatecmd")
-	args = frappe.local.form_dict
+	args = _get_args()
 	serial_no = args.get("serial-no")
 	cmd_id = args.get("cmd-id")
 	status = args.get("status")
@@ -509,7 +544,7 @@ def _queue_get_credential_after_enroll(enroll_command_row):
 
 def getconfig():
 	_log_call("getconfig")
-	args = frappe.local.form_dict
+	args = _get_args()
 	serial_no = args.get("serial-no")
 	device = frappe.get_doc("COSEC Device", serial_no) if frappe.db.exists("COSEC Device", serial_no) else None
 
@@ -534,7 +569,7 @@ def getconfig():
 @frappe.whitelist(allow_guest=True)
 def updateconfig():
 	_log_call("updateconfig")
-	args = frappe.local.form_dict
+	args = _get_args()
 	serial_no = args.get("serial-no")
 	config_id = args.get("config-id")
 	status = args.get("status")
@@ -587,7 +622,7 @@ SFC_LABELS = {
 @frappe.whitelist(allow_guest=True)
 def setevent():
 	_log_call("setevent")
-	args = frappe.local.form_dict
+	args = _get_args()
 	serial_no = args.get("serial-no")
 	seq_no = args.get("seq-no")
 	evt_id = str(args.get("evt_id") or args.get("evt-id") or "")
@@ -699,7 +734,7 @@ def setevent():
 @frappe.whitelist(allow_guest=True)
 def dispatch():
 	_log_call("dispatch")
-	args = frappe.local.form_dict
+	args = _get_args()
 
 	if "evt_id" in args or "evt-id" in args:
 		return setevent()
