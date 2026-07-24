@@ -454,24 +454,21 @@ def _store_credential_from_response(command_row, extra: dict):
 	elif face_value:
 		_store_slots("COSEC Face Template", "face-no")
 	elif card_value_type:
-		# Card / Smart Card -- positional mapping: whatever the DEVICE
+		# Card / Smart Card -- positional mapping ONLY: whatever the DEVICE
 		# calls card-1 always goes to our card_1 field, card-2 always to
-		# card_2 -- NOT "whichever of our fields happens to be blank",
-		# which was the previous (wrong) behavior and could put a card in
-		# the wrong slot depending on what was already stored.
+		# card_2. Deliberately does NOT guess when the response is
+		# ambiguous (e.g. only sends card-no/data-1 without distinguishing
+		# which slot) -- a prior "fill whichever field is blank" fallback
+		# for that case caused real data corruption: an Enroll confirmation
+		# for a single card scan could report just one value, and if
+		# card_1 was already filled, the fallback silently overwrote card_2
+		# with a duplicate/wrong value. Better to leave it unchanged than
+		# guess wrong.
 		updates = {}
 		if extra.get("card-1"):
 			updates["card_1"] = extra["card-1"]
 		if extra.get("card-2"):
 			updates["card_2"] = extra["card-2"]
-		if not updates:
-			# Fallback for responses that don't distinguish card-1/card-2
-			# (e.g. only send card-no/data-1) -- keep the old
-			# fill-whichever-is-blank behavior only as a last resort.
-			fallback = extra.get("card-no") or extra.get("data-1")
-			if fallback:
-				current_card_1 = frappe.db.get_value("COSEC Employee", employee, "card_1")
-				updates["card_1" if not current_card_1 else "card_2"] = fallback
 		if updates:
 			frappe.db.set_value("COSEC Employee", employee, updates, update_modified=False)
 
