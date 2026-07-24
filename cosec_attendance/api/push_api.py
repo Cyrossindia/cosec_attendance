@@ -284,13 +284,16 @@ def updatecmd():
 		# Enroll (1) and Get Credential (3) responses carry template data —
 		# capture it. Delete (2) and Delete All (5) responses mark existing
 		# credential records as Deleted instead. Get Credential Count (6)
-		# carries cred-count-* fields.
+		# carries cred-count-* fields. Get User Photo (8) carries the
+		# photo itself in 'data'.
 		if cmd_id in ("1", "3") and status == "1" and extra:
 			_store_credential_from_response(row, extra)
 		elif cmd_id in ("2", "5") and status == "1":
 			_mark_credentials_deleted(row)
 		elif cmd_id == "6" and status == "1" and extra:
 			_store_credential_count_from_response(row, extra)
+		elif cmd_id == "8" and status == "1" and extra.get("data"):
+			_store_photo_from_response(row, extra)
 
 	cmd_pending = frappe.db.exists("COSEC Command Queue", {"device": serial_no, "status": "Pending"})
 	frappe.db.commit()
@@ -329,6 +332,20 @@ def _mark_credentials_deleted(command_row):
 		# Card (1): clearing card_1/card_2 on delete isn't automatic here,
 		# since a delete doesn't specify which slot -- left as a manual
 		# edit if the admin wants to clear it.
+
+
+def _store_photo_from_response(command_row, extra: dict):
+	"""Handle Get User Photo (cmd-id 8) responses -- stores the returned
+	base64 photo directly into COSEC Employee.set_user_photo_data, the
+	same field Set User Photo reads from to send it back out."""
+	params = json.loads(command_row.parameters) if command_row.parameters else {}
+	user_id = params.get("user-id")
+	if not user_id:
+		return
+	employee = frappe.db.get_value("COSEC Employee", {"cosec_user_id": user_id}, "name")
+	if not employee:
+		return
+	frappe.db.set_value("COSEC Employee", employee, "set_user_photo_data", extra["data"], update_modified=False)
 
 
 def _store_credential_count_from_response(command_row, extra: dict):
