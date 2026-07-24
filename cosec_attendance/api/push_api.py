@@ -51,8 +51,20 @@ def _parse_raw_xml_body() -> dict:
 	only auto-populates from the latter two, so a raw XML body (likely
 	used for large payloads like Face templates, which may not fit
 	comfortably in a URL query string) would otherwise be read as
-	completely empty. Parses simple flat <api><key>value</key>...</api>
-	structure into a plain dict, tolerating malformed/partial XML."""
+	completely empty.
+
+	CONFIRMED from the manual's own example response for Face credentials:
+	the root element can be <update-cmd> (not just <api>), AND the data-N
+	fields are nested INSIDE a <data> wrapper element, not flat direct
+	children of the root:
+	    <update-cmd><face-no>3</face-no><data><data-1>Value1</data-1>
+	    <data-2>Value2</data-2><data-3>Value3</data-3></data></update-cmd>
+	A flat "direct children only" parse would read <data> itself (whose
+	.text is empty, since it only contains child elements) as an empty
+	string and completely miss data-1/2/3 nested inside it -- exactly
+	the bug that caused Face template data to appear empty. Flattens
+	recursively so nested tags land at the top level of the result,
+	regardless of nesting depth."""
 	try:
 		raw = frappe.request.get_data(as_text=True)
 	except Exception:
@@ -61,12 +73,30 @@ def _parse_raw_xml_body() -> dict:
 		return {}
 	try:
 		import xml.etree.ElementTree as ET
+
+		def _flatten(element, result):
+			children = list(element)
+			if not children:
+				# Leaf element -- its own tag/text is a real value.
+				result[element.tag] = element.text or ""
+			else:
+				for child in children:
+					_flatten(child, result)
+
 		root = ET.fromstring(raw)
-		return {child.tag: (child.text or "") for child in root}
+		result = {}
+		for child in root:
+			_flatten(child, result)
+		return result
 	except Exception:
 		# Malformed/partial XML (e.g. truncated) -- try a tolerant regex
 		# fallback instead of giving up entirely.
 		import re
+		# Note: this regex fallback only used if ElementTree itself fails
+		# (malformed/truncated XML) -- it does NOT flatten nested tags the
+		# way the primary path above does, so a nested <data> wrapper
+		# would come through as one blob under key "data" rather than
+		# data-1/data-2/etc separately in that rarer case.
 		return dict(re.findall(r"<([\w-]+)\s*>(.*?)</\1\s*>", raw, re.DOTALL))
 
 
@@ -460,12 +490,20 @@ def _store_credential_from_response(command_row, extra: dict):
 	face_value = cred_type_number == ("6" if is_enroll else "4")
 	card_value_type = cred_type_number in ("1", "2") and not finger_value and not face_value
 
-	def _store_slots(child_doctype, count_field_in_response):
+	def _store_slots(child_doctype, count_field_in_response, data_offset):
+		"""data_offset: per the manual (Updating Get Credential Command
+		Request), data-1..data-10 carry Finger/Palm templates, while
+		data-11..data-30 carry Face images specifically -- Face is NOT
+		data-1 onward like Finger is. Passing the wrong offset (as this
+		code previously did, always starting at data-1 for both) means
+		Face responses are silently never found, even when the device
+		genuinely sent real data at data-11 etc."""
 		count = int(extra.get(count_field_in_response) or 1)
-		count = max(1, min(count, 10))
+		count = max(1, min(count, 20 if data_offset else 10))
 		now = frappe.utils.now()
-		for slot in range(1, count + 1):
-			template = extra.get(f"data-{slot}")
+		for i in range(1, count + 1):
+			slot = i  # slot_no stored locally always starts at 1, regardless of the response's data-N numbering
+			template = extra.get(f"data-{data_offset + i}")
 			if not template:
 				continue
 			template = _fix_base64_spaces(template)
@@ -485,9 +523,16 @@ def _store_credential_from_response(command_row, extra: dict):
 				new_row.insert(ignore_permissions=True)
 
 	if finger_value:
-		_store_slots("COSEC Finger Template", "finger-no")
+		_store_slots("COSEC Finger Template", "finger-no", data_offset=0)
 	elif face_value:
-		_store_slots("COSEC Face Template", "face-no")
+		# Reverted the earlier +10 offset guess: the manual's own example
+		# XML response for Face credentials shows generic data-1/data-2/
+		# data-3 (nested inside a <data> wrapper -- see _parse_raw_xml_body),
+		# not data-11 onward. The real bug causing empty Face data was the
+		# nesting itself not being flattened, not an offset issue. Testing
+		# with offset=0 now that nesting is fixed; revisit only if a real
+		# device response (now correctly parsed) shows otherwise.
+		_store_slots("COSEC Face Template", "face-no", data_offset=0)
 	elif card_value_type:
 		# Card / Smart Card -- positional mapping ONLY: whatever the DEVICE
 		# calls card-1 always goes to our card_1 field, card-2 always to
