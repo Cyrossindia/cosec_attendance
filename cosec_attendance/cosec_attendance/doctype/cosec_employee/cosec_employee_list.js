@@ -2,21 +2,21 @@
 // For license information, please see license.txt
 //
 // Bulk multi-employee x multi-device actions from the COSEC Employee list
-// view. Reuses the exact same per-employee whitelisted methods the form
-// view already calls (push_user_to_all_devices, enroll_credential,
-// get_credential, set_credential, delete_credential, delete_all_credentials,
-// get_credential_count, delete_user, get_user_photo, set_user_photo) --
+// view, grouped under their own "Device Command" dropdown (kept separate
+// from Frappe's built-in "Actions" menu). Reuses the exact same
+// per-employee whitelisted methods the form view already calls --
 // nothing new on the server for those, just looped here across every
 // selected employee (and, for per-device actions, every selected device
-// too). "Assign Device" is the one genuinely new action (adds a Devices-tab
-// row to each selected employee) -- see assign_devices() on COSEC Employee.
+// too). "Assign Device" is the one genuinely new action (adds a
+// Devices-tab row to each selected employee) -- see assign_devices() on
+// COSEC Employee.
+//
+// Enroll Credential is deliberately NOT included here -- physically
+// enrolling a credential can only happen for one person at one device at
+// a time, so a bulk "enroll everyone selected" action isn't practical or
+// meaningful; use the per-employee Enroll Credential button on the form
+// view instead.
 
-const ENROLL_CRED_TYPES = [
-	{ label: "Read-Only Card", value: "1 - Read-Only Card" },
-	{ label: "Smart Card", value: "2 - Smart Card" },
-	{ label: "Finger", value: "3 - Finger" },
-	{ label: "Face", value: "6 - Face" },
-];
 const SIMPLE_CRED_TYPES = [
 	{ label: "Card", value: "1 - Card" },
 	{ label: "Finger", value: "2 - Finger" },
@@ -47,9 +47,9 @@ frappe.listview_settings["COSEC Employee"] = {
 		}
 
 		// Runs `method` with `args` on every doc in `names`, one at a time,
-		// via frappe.call({method: "run_doc_method", ...}) so we can call
-		// existing whitelisted Document methods without duplicating their
-		// logic here. Shows a single summary message at the end.
+		// via frappe.client.run_doc_method so we can call existing
+		// whitelisted Document methods without duplicating their logic here.
+		// Shows a single summary message at the end.
 		function run_bulk(names, method, args, label) {
 			let succeeded = 0;
 			const errors = [];
@@ -83,7 +83,13 @@ frappe.listview_settings["COSEC Employee"] = {
 			});
 		}
 
-		listview.page.add_actions_menu_item(__("Assign Device(s)"), () => {
+		// All buttons below use add_inner_button(label, action, group) --
+		// the same mechanism the form view's "Commands" group uses -- which
+		// creates its own standalone dropdown, kept separate from Frappe's
+		// built-in checkbox-triggered "Actions" menu.
+		const GROUP = "Device Command";
+
+		listview.page.add_inner_button(__("Assign Device(s)"), () => {
 			const names = get_selected_names();
 			if (!names) return;
 			const d = new frappe.ui.Dialog({
@@ -96,39 +102,18 @@ frappe.listview_settings["COSEC Employee"] = {
 				},
 			});
 			d.show();
-		}, true);
+		}, GROUP);
 
-		listview.page.add_actions_menu_item(__("Push to Device (User Configuration)"), () => {
+		listview.page.add_inner_button(__("Push to Device (User Configuration)"), () => {
 			const names = get_selected_names();
 			if (!names) return;
 			frappe.confirm(
 				__("This pushes each selected employee's User Configuration to ALL of their own assigned devices. Continue?"),
 				() => run_bulk(names, "push_user_to_all_devices", {}, "Push to Device")
 			);
-		}, true);
+		}, GROUP);
 
-		listview.page.add_actions_menu_item(__("Enroll Credential"), () => {
-			const names = get_selected_names();
-			if (!names) return;
-			const d = new frappe.ui.Dialog({
-				title: __("Enroll Credential (bulk)"),
-				fields: [
-					device_multiselect_field("Device(s) to enroll on"),
-					{ fieldname: "cred_type", fieldtype: "Select", label: "Credential Type", options: ENROLL_CRED_TYPES.map((c) => c.value), reqd: 1 },
-					{ fieldname: "count", fieldtype: "Int", label: "Number of Credentials", default: 1 },
-				],
-				primary_action_label: __("Enroll"),
-				primary_action: (values) => {
-					d.hide();
-					values.devices.forEach((device) => {
-						run_bulk(names, "enroll_credential", { device, cred_type: values.cred_type, count: values.count }, `Enroll Credential (${device})`);
-					});
-				},
-			});
-			d.show();
-		}, true);
-
-		listview.page.add_actions_menu_item(__("Get Credential"), () => {
+		listview.page.add_inner_button(__("Get Credential"), () => {
 			const names = get_selected_names();
 			if (!names) return;
 			const d = new frappe.ui.Dialog({
@@ -146,9 +131,9 @@ frappe.listview_settings["COSEC Employee"] = {
 				},
 			});
 			d.show();
-		}, true);
+		}, GROUP);
 
-		listview.page.add_actions_menu_item(__("Set Credential"), () => {
+		listview.page.add_inner_button(__("Set Credential"), () => {
 			const names = get_selected_names();
 			if (!names) return;
 			const d = new frappe.ui.Dialog({
@@ -166,9 +151,9 @@ frappe.listview_settings["COSEC Employee"] = {
 				},
 			});
 			d.show();
-		}, true);
+		}, GROUP);
 
-		listview.page.add_actions_menu_item(__("Delete Credential"), () => {
+		listview.page.add_inner_button(__("Delete Credential"), () => {
 			const names = get_selected_names();
 			if (!names) return;
 			const d = new frappe.ui.Dialog({
@@ -188,9 +173,9 @@ frappe.listview_settings["COSEC Employee"] = {
 				},
 			});
 			d.show();
-		}, true);
+		}, GROUP);
 
-		listview.page.add_actions_menu_item(__("Get User Photo"), () => {
+		listview.page.add_inner_button(__("Get User Photo"), () => {
 			const names = get_selected_names();
 			if (!names) return;
 			const d = new frappe.ui.Dialog({
@@ -205,9 +190,9 @@ frappe.listview_settings["COSEC Employee"] = {
 				},
 			});
 			d.show();
-		}, true);
+		}, GROUP);
 
-		listview.page.add_actions_menu_item(__("Set User Photo"), () => {
+		listview.page.add_inner_button(__("Set User Photo"), () => {
 			const names = get_selected_names();
 			if (!names) return;
 			const d = new frappe.ui.Dialog({
@@ -222,9 +207,9 @@ frappe.listview_settings["COSEC Employee"] = {
 				},
 			});
 			d.show();
-		}, true);
+		}, GROUP);
 
-		listview.page.add_actions_menu_item(__("Delete User"), () => {
+		listview.page.add_inner_button(__("Delete User"), () => {
 			const names = get_selected_names();
 			if (!names) return;
 			const d = new frappe.ui.Dialog({
@@ -239,6 +224,6 @@ frappe.listview_settings["COSEC Employee"] = {
 				},
 			});
 			d.show();
-		}, true);
+		}, GROUP);
 	},
 };
