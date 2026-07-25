@@ -141,21 +141,18 @@ def _text(body: str) -> Response:
 
 def _xml(pairs: dict) -> Response:
 	inner = "".join(f"<{k}>{v}</{k}>" for k, v in pairs.items())
-	# Testing: added the XML declaration header, which was previously
-	# missing entirely. The device retries login every 30 seconds -- the
-	# manual's own documented "no response received" failure interval, not
-	# the 5-second poll-interval we're sending -- meaning it isn't
-	# recognizing our response as a successful login at all, despite
-	# correct HTTP 200 + content. A strict embedded XML parser may require
-	# this declaration to parse the document as valid XML in the first
-	# place.
 	body = f'<?xml version="1.0" encoding="UTF-8"?><api>{inner}</api>'
-	# Applying the same Content-Type finding as _text() above: the manual's
-	# sample used text/html even for a non-XML text body. Since our actual
-	# test device is in XML mode, this is the more directly relevant half
-	# of that fix -- using application/xml here was a reasonable guess but
-	# is unconfirmed against the manual for XML specifically.
-	return Response(body, mimetype="text/html")
+	# CHANGED from text/html to text/xml, based on direct evidence from the
+	# device's own firmware log: "ParseThirdPartyResponseFromXml: THIRD
+	# PARTY: Document is not in XML format" -- repeated thousands of times
+	# in a tight retry loop. text/html was carried over from the manual's
+	# sample response for the TEXT format specifically (never confirmed
+	# for XML) -- if this device's XML parser gates on Content-Type before
+	# even attempting to parse the body, text/html could cause exactly
+	# this rejection regardless of how well-formed the actual XML content
+	# is. This is very likely the real, direct cause of the device
+	# endlessly retrying the same stuck event.
+	return Response(body, mimetype="text/xml")
 
 
 def _respond(pairs: dict, use_xml: bool) -> Response:
@@ -672,12 +669,23 @@ def setevent():
 	seq_no = args.get("seq-no")
 	evt_id = str(args.get("evt_id") or args.get("evt-id") or "")
 
-	if not frappe.db.exists("COSEC Device", serial_no):
-		_get_or_create_device(serial_no, args.get("device-type", "0"))
+	device = None
+	if frappe.db.exists("COSEC Device", serial_no):
+		device = frappe.get_doc("COSEC Device", serial_no)
+	else:
+		device = _get_or_create_device(serial_no, args.get("device-type", "0"))
+
+	# TEST: acknowledgment now matches the device's configured format
+	# (XML for ARGO FACE in format=1 mode) instead of always being plain
+	# text -- Login required this exact fix earlier in this build (the
+	# device would never progress past retrying it otherwise), so it's
+	# worth testing whether setevent's ack has the same requirement,
+	# given a device stuck endlessly re-sending the same one event.
+	use_xml = _uses_xml(device) if device else False
 
 	# De-duplicate re-sent events using (device, seq_no).
 	if seq_no and frappe.db.exists("COSEC Device Event", {"device": serial_no, "seq_no": seq_no}):
-		return _text("status=1")
+		return _respond({"status": 1}, use_xml=use_xml)
 
 	date_str = f"{args.get('date-yyyy')}-{int(args.get('date-mm', 1)):02d}-{int(args.get('date-dd', 1)):02d}"
 	time_str = f"{int(args.get('time-hh', 0)):02d}:{int(args.get('time-mm', 0)):02d}:{int(args.get('time-ss', 0)):02d}"
@@ -749,10 +757,7 @@ def setevent():
 			checkin.db_set("synced_to_hr", 1, update_modified=False)
 		frappe.db.commit()
 
-	return _text("status=1")
-
-
-# ---------------------------------------------------------------------------
+	return _respond({"status": 1}, use_xml=use_xml)
 # 8. Unified dispatch — for devices whose "Third Party Server" screen only
 #    supports ONE fixed URL for everything (confirmed via COSEC API Call Log:
 #    the device only ever calls whatever single path is typed into its
