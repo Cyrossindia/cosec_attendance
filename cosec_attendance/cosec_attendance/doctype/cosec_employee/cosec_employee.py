@@ -123,3 +123,44 @@ class COSECEmployee(Document):
 			frappe.db.commit()
 		return added
 
+	@frappe.whitelist()
+	def get_linked_documents_summary(self):
+		"""Returns [{"doctype": ..., "count": ...}, ...] for every document
+		type currently linked to this employee -- used to build the
+		warning dialog before a cascading delete."""
+		from frappe.desk.form.linked_with import get_linked_docs, get_linked_doctypes
+
+		linkinfo = get_linked_doctypes("COSEC Employee")
+		linked = get_linked_docs("COSEC Employee", self.name, linkinfo=linkinfo)
+		summary = []
+		for dt, docs in linked.items():
+			if docs:
+				summary.append({"doctype": dt, "count": len(docs)})
+		return summary
+
+	@frappe.whitelist()
+	def delete_with_linked_documents(self):
+		"""Deletes every linked document first, then this employee itself.
+		Only ever call this AFTER the user has explicitly confirmed via the
+		warning dialog (see cosec_employee.js) -- this is a genuinely
+		destructive, irreversible bulk-delete operation."""
+		from frappe.desk.form.linked_with import get_linked_docs, get_linked_doctypes
+
+		linkinfo = get_linked_doctypes("COSEC Employee")
+		linked = get_linked_docs("COSEC Employee", self.name, linkinfo=linkinfo)
+
+		deleted_count = 0
+		failed = []
+		for dt, docs in linked.items():
+			for d in docs:
+				doc_name = d.get("name")
+				try:
+					frappe.delete_doc(dt, doc_name, force=True, ignore_permissions=True)
+					deleted_count += 1
+				except Exception:
+					failed.append(f"{dt} {doc_name}")
+					frappe.log_error(frappe.get_traceback(), f"Failed to delete linked {dt} while cascading delete of {self.name}")
+
+		frappe.delete_doc("COSEC Employee", self.name, ignore_permissions=True)
+		frappe.db.commit()
+		return {"deleted_count": deleted_count, "failed": failed}

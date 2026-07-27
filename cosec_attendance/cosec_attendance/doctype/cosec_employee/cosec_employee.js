@@ -44,6 +44,66 @@ frappe.ui.form.on("COSEC Employee", {
 			});
 		});
 
+		// --- Danger Zone: delete this employee + everything linked to it ---
+		frm.add_custom_button(__("Delete Employee & Linked Records"), () => {
+			frappe.call({
+				method: "get_linked_documents_summary",
+				doc: frm.doc,
+				freeze: true,
+				freeze_message: __("Checking linked documents..."),
+				callback: (r) => {
+					const summary = r.message || [];
+
+					let body;
+					if (!summary.length) {
+						body = __("No linked documents found. This employee can be deleted safely.");
+					} else {
+						const rows = summary.map((s) => `<li><b>${s.doctype}</b>: ${s.count} record(s)</li>`).join("");
+						body = `
+							<p>${__("The following linked documents will ALSO be permanently deleted:")}</p>
+							<ul>${rows}</ul>
+						`;
+					}
+
+					const d = new frappe.ui.Dialog({
+						title: __("Delete Employee & Linked Records"),
+						fields: [
+							{ fieldname: "warning_html", fieldtype: "HTML", options: body },
+							{
+								fieldname: "confirm_delete",
+								fieldtype: "Check",
+								label: __("By deleting this employee, I am confirming to delete all its linked documents from the system."),
+							},
+						],
+						primary_action_label: __("Delete Everything"),
+						primary_action: (values) => {
+							if (!values.confirm_delete) {
+								frappe.msgprint(__("Please check the confirmation box first."));
+								return;
+							}
+							d.hide();
+							frappe.call({
+								method: "delete_with_linked_documents",
+								doc: frm.doc,
+								freeze: true,
+								freeze_message: __("Deleting employee and all linked documents..."),
+								callback: (res) => {
+									const result = res.message || {};
+									let msg = __("Deleted {0} linked document(s), then the employee record.", [result.deleted_count || 0]);
+									if (result.failed && result.failed.length) {
+										msg += `<br><br><b>${__("Some linked documents could not be deleted:")}</b><br>` + result.failed.join("<br>");
+									}
+									frappe.msgprint(msg, __("Delete Employee & Linked Records"));
+									frappe.set_route("List", "COSEC Employee");
+								},
+							});
+						},
+					});
+					d.show();
+				},
+			});
+		}, __("Danger Zone"));
+
 		if (!devices.length) {
 			frm.dashboard.set_headline(__("Add at least one device under the Devices tab before using the Commands below."));
 			return;
