@@ -46,25 +46,32 @@ frappe.listview_settings["COSEC Employee"] = {
 			};
 		}
 
-		// Runs `method` with `args` on every doc in `names`, one at a time.
-		// Uses frappe.call's own "doc:" parameter -- the SAME mechanism
-		// already proven working for every single-employee button on the
-		// form view. It only actually needs .doctype/.name set (Frappe
-		// builds the request from those and calls the method server-side
-		// via frappe.get_doc(dt, dn) -- it does NOT need the full loaded
-		// document), so a lightweight synthetic object works fine here,
-		// without needing a separate generic "call any method" endpoint.
-		// (Earlier version tried frappe.client.run_doc_method, which
-		// doesn't exist under that path -- this avoids relying on that
-		// kind of internal API entirely.)
-		function run_bulk(names, method, args, label) {
+		// Runs `method` with `args` on every doc in `names`, GENUINELY one
+		// at a time (sequential recursion, waiting for each call to finish
+		// before starting the next) -- firing them all in parallel (the
+		// previous version's actual behavior, despite what its own comment
+		// claimed) caused a real database deadlock when multiple employees
+		// were being assigned overlapping devices simultaneously.
+		function run_bulk(names, method, args, label, on_all_complete) {
 			let succeeded = 0;
 			const errors = [];
-			let remaining = names.length;
 
 			frappe.dom.freeze(__("Running {0} on {1} employee(s)...", [label, names.length]));
 
-			names.forEach((name) => {
+			function run_next(index) {
+				if (index >= names.length) {
+					frappe.dom.unfreeze();
+					let msg = `${label}: completed for ${succeeded} of ${names.length} employee(s).`;
+					if (errors.length) {
+						msg += `<br><br><b>Failed:</b><br>` + errors.join("<br>");
+					}
+					frappe.msgprint(msg, label);
+					listview.refresh();
+					if (on_all_complete) on_all_complete();
+					return;
+				}
+
+				const name = names[index];
 				frappe.call({
 					method: method,
 					doc: { doctype: "COSEC Employee", name: name },
@@ -76,19 +83,28 @@ frappe.listview_settings["COSEC Employee"] = {
 						errors.push(name);
 					},
 					always: () => {
-						remaining -= 1;
-						if (remaining === 0) {
-							frappe.dom.unfreeze();
-							let msg = `${label}: completed for ${succeeded} of ${names.length} employee(s).`;
-							if (errors.length) {
-								msg += `<br><br><b>Failed:</b><br>` + errors.join("<br>");
-							}
-							frappe.msgprint(msg, label);
-							listview.refresh();
-						}
+						run_next(index + 1);
 					},
 				});
-			});
+			}
+
+			run_next(0);
+		}
+
+		// Runs `run_bulk` once per device, strictly one device at a time
+		// (waiting for ALL employees on one device to finish before moving
+		// to the next device) -- avoids firing multiple devices' worth of
+		// bulk operations concurrently, which caused a real database
+		// deadlock when devices/employees overlapped.
+		function run_bulk_for_each_device(devices, names, method, args_for_device, label_for_device) {
+			function run_device(index) {
+				if (index >= devices.length) return;
+				const device = devices[index];
+				run_bulk(names, method, args_for_device(device), label_for_device(device), () => {
+					run_device(index + 1);
+				});
+			}
+			run_device(0);
 		}
 
 		// All buttons below use add_inner_button(label, action, group) --
@@ -133,9 +149,11 @@ frappe.listview_settings["COSEC Employee"] = {
 				primary_action_label: __("Get"),
 				primary_action: (values) => {
 					d.hide();
-					values.devices.forEach((device) => {
-						run_bulk(names, "get_credential", { device, cred_type: values.cred_type }, `Get Credential (${device})`);
-					});
+					run_bulk_for_each_device(
+						values.devices, names, "get_credential",
+						(device) => ({ device, cred_type: values.cred_type }),
+						(device) => `Get Credential (${device})`
+					);
 				},
 			});
 			d.show();
@@ -153,9 +171,11 @@ frappe.listview_settings["COSEC Employee"] = {
 				primary_action_label: __("Send"),
 				primary_action: (values) => {
 					d.hide();
-					values.devices.forEach((device) => {
-						run_bulk(names, "set_credential", { device, cred_type: values.cred_type }, `Set Credential (${device})`);
-					});
+					run_bulk_for_each_device(
+						values.devices, names, "set_credential",
+						(device) => ({ device, cred_type: values.cred_type }),
+						(device) => `Set Credential (${device})`
+					);
 				},
 			});
 			d.show();
@@ -174,9 +194,11 @@ frappe.listview_settings["COSEC Employee"] = {
 				primary_action: (values) => {
 					d.hide();
 					frappe.confirm(__("This deletes the selected credential type for every selected employee, on every selected device. Continue?"), () => {
-						values.devices.forEach((device) => {
-							run_bulk(names, "delete_credential", { device, cred_type: values.cred_type }, `Delete Credential (${device})`);
-						});
+						run_bulk_for_each_device(
+							values.devices, names, "delete_credential",
+							(device) => ({ device, cred_type: values.cred_type }),
+							(device) => `Delete Credential (${device})`
+						);
 					});
 				},
 			});
@@ -192,9 +214,11 @@ frappe.listview_settings["COSEC Employee"] = {
 				primary_action_label: __("Get"),
 				primary_action: (values) => {
 					d.hide();
-					values.devices.forEach((device) => {
-						run_bulk(names, "get_user_photo", { device }, `Get User Photo (${device})`);
-					});
+					run_bulk_for_each_device(
+						values.devices, names, "get_user_photo",
+						(device) => ({ device }),
+						(device) => `Get User Photo (${device})`
+					);
 				},
 			});
 			d.show();
@@ -209,9 +233,11 @@ frappe.listview_settings["COSEC Employee"] = {
 				primary_action_label: __("Send"),
 				primary_action: (values) => {
 					d.hide();
-					values.devices.forEach((device) => {
-						run_bulk(names, "set_user_photo", { device }, `Set User Photo (${device})`);
-					});
+					run_bulk_for_each_device(
+						values.devices, names, "set_user_photo",
+						(device) => ({ device }),
+						(device) => `Set User Photo (${device})`
+					);
 				},
 			});
 			d.show();
