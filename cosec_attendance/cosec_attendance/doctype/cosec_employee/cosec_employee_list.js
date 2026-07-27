@@ -46,10 +46,17 @@ frappe.listview_settings["COSEC Employee"] = {
 			};
 		}
 
-		// Runs `method` with `args` on every doc in `names`, one at a time,
-		// via frappe.client.run_doc_method so we can call existing
-		// whitelisted Document methods without duplicating their logic here.
-		// Shows a single summary message at the end.
+		// Runs `method` with `args` on every doc in `names`, one at a time.
+		// Uses frappe.call's own "doc:" parameter -- the SAME mechanism
+		// already proven working for every single-employee button on the
+		// form view. It only actually needs .doctype/.name set (Frappe
+		// builds the request from those and calls the method server-side
+		// via frappe.get_doc(dt, dn) -- it does NOT need the full loaded
+		// document), so a lightweight synthetic object works fine here,
+		// without needing a separate generic "call any method" endpoint.
+		// (Earlier version tried frappe.client.run_doc_method, which
+		// doesn't exist under that path -- this avoids relying on that
+		// kind of internal API entirely.)
 		function run_bulk(names, method, args, label) {
 			let succeeded = 0;
 			const errors = [];
@@ -59,8 +66,9 @@ frappe.listview_settings["COSEC Employee"] = {
 
 			names.forEach((name) => {
 				frappe.call({
-					method: "frappe.client.run_doc_method",
-					args: { dt: "COSEC Employee", dn: name, method: method, args: args || {} },
+					method: method,
+					doc: { doctype: "COSEC Employee", name: name },
+					args: args || {},
 					callback: () => {
 						succeeded += 1;
 					},
