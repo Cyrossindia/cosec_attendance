@@ -26,7 +26,9 @@
    "fieldtype": "Data",
    "label": "Employee Name",
    "reqd": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "fetch_from": "erpnext_employee_id.employee_name",
+   "read_only": 1
   },
   {
    "fieldname": "status",
@@ -42,35 +44,30 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "user",
-   "fieldtype": "Link",
-   "label": "Linked User (login)",
-   "options": "User"
-  },
-  {
    "fieldname": "erpnext_employee_id",
    "fieldtype": "Link",
    "label": "ERPNext Employee",
-   "description": "Real link to core ERPNext Employee (requires hr/hrms app installed).",
    "options": "Employee"
   },
   {
    "fieldname": "sync_attendance_to_hr",
    "fieldtype": "Check",
    "label": "Sync Punches to HR Employee Checkin",
-   "default": "1",
-   "description": "If checked (and ERPNext Employee ID above is set, and the hr/hrms app is installed), every IN/OUT punch also creates an Employee Checkin record in HR."
+   "default": "1"
   },
   {
    "fieldname": "section_break_cosec",
    "fieldtype": "Section Break",
-   "label": "COSEC Credentials"
+   "label": "COSEC Credentials",
+   "collapsible": 1
   },
   {
    "fieldname": "cosec_user_id",
    "fieldtype": "Data",
    "label": "COSEC User ID (alphanumeric, max 15 chars)",
-   "unique": 1
+   "unique": 1,
+   "fetch_from": "erpnext_employee_id.name",
+   "read_only": 1
   },
   {
    "fieldname": "column_break_cosec",
@@ -80,12 +77,15 @@
    "fieldname": "cosec_ref_user_id",
    "fieldtype": "Data",
    "label": "COSEC Ref User ID (numeric, 8 digits)",
-   "unique": 1
+   "unique": 1,
+   "fetch_from": "erpnext_employee_id.attendance_device_id",
+   "read_only": 1
   },
   {
    "fieldname": "section_break_org",
    "fieldtype": "Section Break",
-   "label": "Enterprise Groups"
+   "label": "Enterprise Groups",
+   "collapsible": 1
   },
   {
    "fieldname": "organization",
@@ -172,7 +172,8 @@
    "fieldname": "section_break_policies",
    "fieldtype": "Section Break",
    "label": "Policy Assignment",
-   "description": "Leave blank to fall back to whichever policy of each type is marked Is Default."
+   "description": "Leave blank to fall back to whichever policy of each type is marked Is Default.",
+   "collapsible": 1
   },
   {
    "fieldname": "attendance_policy",
@@ -278,8 +279,7 @@
    "fieldname": "enable_face_recognition",
    "fieldtype": "Check",
    "label": "Enable Face Recognition",
-   "default": "1",
-   "description": "Shown here the intuitive way round (checked = enabled). Internally mapped to the API's own inverted polarity (0=Enable, 1=Disable) when the payload is built \u2014 you don't need to think about that inversion here."
+   "default": "1"
   },
   {
    "fieldname": "user_group",
