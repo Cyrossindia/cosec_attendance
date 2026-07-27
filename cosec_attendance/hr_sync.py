@@ -3,12 +3,13 @@
 """
 Real-time punch logging into Frappe HR's core "Employee Checkin" doctype.
 
-TEMPORARY DIAGNOSTIC VERSION: logs exactly which checkpoint causes an
-early return, via frappe.log_error (visible in Error Log even though
-these aren't real exceptions) -- since a punch is being captured
-correctly in COSEC Raw Checkin but "Synced to HR Employee Checkin" stays
-unchecked with NO error log at all, something here is returning early
-silently and we need to see exactly where.
+Optional sync of real-time punches into Frappe HR's "Employee Checkin"
+doctype, if the hr/hrms app happens to be installed on this site.
+
+This app remains fully independent of hr -- this module is the ONE place
+that ever touches an hr doctype, and it does so defensively: it checks
+Employee Checkin actually exists before doing anything, so this app keeps
+working correctly on a site where hr/hrms is never installed at all.
 """
 import frappe
 
@@ -18,27 +19,26 @@ def _hr_checkin_available() -> bool:
 
 
 def sync_checkin_to_hr(cosec_employee_name: str, event_datetime, log_type: str, device_serial: str):
+	"""Creates an Employee Checkin record in HR, if hr/hrms is installed and
+	this COSEC Employee is linked to a real core Employee record. Silently
+	does nothing otherwise -- this is best-effort enrichment, not a
+	required step, and should never block or break punch logging itself.
+	"""
 	if not log_type:
-		frappe.log_error("COSEC HR sync: stopped -- log_type was falsy", "COSEC HR Sync Diagnostic")
 		return
 	if not _hr_checkin_available():
-		frappe.log_error("COSEC HR sync: stopped -- Employee Checkin doctype not found", "COSEC HR Sync Diagnostic")
 		return
 
 	employee = frappe.get_doc("COSEC Employee", cosec_employee_name)
 	if not employee.get("sync_attendance_to_hr", 1):
-		frappe.log_error(f"COSEC HR sync: stopped -- sync_attendance_to_hr is off for {cosec_employee_name}", "COSEC HR Sync Diagnostic")
 		return
 	if not employee.erpnext_employee_id:
-		frappe.log_error(f"COSEC HR sync: stopped -- erpnext_employee_id blank for {cosec_employee_name}", "COSEC HR Sync Diagnostic")
 		return
 	if not frappe.db.exists("Employee", employee.erpnext_employee_id):
-		frappe.log_error(
-			f"COSEC HR sync: stopped -- Employee {employee.erpnext_employee_id!r} (from {cosec_employee_name}) does not exist as a real Employee record",
-			"COSEC HR Sync Diagnostic",
-		)
 		return
 
+	# Avoid duplicate Employee Checkin rows if this punch was already synced
+	# (e.g. a retried setevent call that got past de-dup for some reason).
 	existing = frappe.db.exists(
 		"Employee Checkin",
 		{
@@ -48,23 +48,14 @@ def sync_checkin_to_hr(cosec_employee_name: str, event_datetime, log_type: str, 
 		},
 	)
 	if existing:
-		frappe.log_error(
-			f"COSEC HR sync: stopped -- an Employee Checkin already exists ({existing}) matching employee={employee.erpnext_employee_id}, time={event_datetime}, log_type={log_type}",
-			"COSEC HR Sync Diagnostic",
-		)
 		return
 
-	try:
-		checkin = frappe.new_doc("Employee Checkin")
-		checkin.employee = employee.erpnext_employee_id
-		checkin.log_type = log_type
-		checkin.time = event_datetime
-		if checkin.meta.has_field("device_id"):
-			checkin.device_id = device_serial
-		checkin.insert(ignore_permissions=True)
-		frappe.db.commit()
-		frappe.log_error(f"COSEC HR sync: SUCCESS -- created {checkin.name}", "COSEC HR Sync Diagnostic")
-		return checkin.name
-	except Exception:
-		frappe.log_error(frappe.get_traceback(), "COSEC HR Sync Diagnostic - INSERT FAILED")
-		return
+	checkin = frappe.new_doc("Employee Checkin")
+	checkin.employee = employee.erpnext_employee_id
+	checkin.log_type = log_type
+	checkin.time = event_datetime
+	if checkin.meta.has_field("device_id"):
+		checkin.device_id = device_serial
+	checkin.insert(ignore_permissions=True)
+	frappe.db.commit()
+	return checkin.name
