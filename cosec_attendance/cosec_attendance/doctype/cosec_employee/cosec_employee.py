@@ -6,6 +6,16 @@ from frappe.model.document import Document
 
 
 class COSECEmployee(Document):
+	def validate(self):
+		# Assigning a device is meant to be entirely optional -- but if a
+		# row gets added (e.g. by clicking "+ Add Row") and left with no
+		# Device selected, Frappe's own mandatory-field check on that row
+		# blocks saving the whole document. Silently drop any such empty
+		# rows here, before that check runs, rather than forcing the user
+		# to manually delete them.
+		if self.device_assignments:
+			self.device_assignments = [row for row in self.device_assignments if row.device]
+
 	@frappe.whitelist()
 	def convert_photo_to_base64(self):
 		"""Reads the file attached in photo_upload directly via Frappe's own
