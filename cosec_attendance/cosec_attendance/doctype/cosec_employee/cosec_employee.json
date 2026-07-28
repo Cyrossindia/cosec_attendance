@@ -39,13 +39,13 @@
   {
    "fieldname": "erpnext_employee_id",
    "fieldtype": "Link",
-   "label": "ERPNext Employee",
+   "label": "HR Employee ID",
    "options": "Employee"
   },
   {
    "fieldname": "full_employee_name",
    "fieldtype": "Data",
-   "label": "Employee Name (full, from ERPNext)",
+   "label": "HR Employee Name",
    "fetch_from": "erpnext_employee_id.employee_name",
    "read_only": 1
   },
@@ -64,7 +64,7 @@
   {
    "fieldname": "cosec_user_id",
    "fieldtype": "Data",
-   "label": "COSEC User ID (alphanumeric, max 15 chars)",
+   "label": "COSEC User ID",
    "unique": 1,
    "fetch_from": "erpnext_employee_id.name",
    "read_only": 1
@@ -75,7 +75,7 @@
    "label": "COSEC Reference Name",
    "reqd": 1,
    "length": 15,
-   "description": "Max 15 characters -- this is exactly what the device displays, so edit it here as needed before pushing to device (the raw ERPNext Employee Name may be longer)."
+   "description": "Max 15 characters -- this is exactly what the device displays, so edit it here as needed before pushing to device."
   },
   {
    "fieldname": "column_break_cosec",
