@@ -43,6 +43,13 @@
    "options": "Employee"
   },
   {
+   "fieldname": "full_employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name (full, from ERPNext)",
+   "fetch_from": "erpnext_employee_id.employee_name",
+   "read_only": 1
+  },
+  {
    "fieldname": "sync_attendance_to_hr",
    "fieldtype": "Check",
    "label": "Sync Punches to HR Employee Checkin",
@@ -68,8 +75,7 @@
    "label": "COSEC Reference Name",
    "reqd": 1,
    "length": 15,
-   "description": "Max 15 characters -- this is exactly what the device displays, so edit it here as needed before pushing to device (the raw ERPNext Employee Name may be longer).",
-   "fetch_from": "erpnext_employee_id.employee_name"
+   "description": "Max 15 characters -- this is exactly what the device displays, so edit it here as needed before pushing to device (the raw ERPNext Employee Name may be longer)."
   },
   {
    "fieldname": "column_break_cosec",
