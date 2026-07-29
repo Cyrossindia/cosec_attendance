@@ -10,7 +10,8 @@ required_apps = []
 
 # Roles shipped with the app (see fixtures/role.json)
 fixtures = [
-	{"doctype": "Role", "filters": [["name", "in", ["COSEC Attendance Manager", "COSEC Attendance User"]]]}
+	{"doctype": "Role", "filters": [["name", "in", ["COSEC Attendance Manager", "COSEC Attendance User"]]]},
+	{"doctype": "Workspace", "filters": [["module", "=", "COSEC Attendance"]]},
 ]
 
 # NOTE: the dotted /api/method/... path still works for devices that
@@ -38,4 +39,10 @@ scheduler_events = {
 		# window (with a safety buffer). See device_monitor.py for details.
 		"*/5 * * * *": ["cosec_attendance.device_monitor.mark_stale_devices_offline"],
 	}
+}
+
+doc_events = {
+	"Employee": {
+		"on_update": "cosec_attendance.hr_sync.on_employee_update",
+	},
 }
