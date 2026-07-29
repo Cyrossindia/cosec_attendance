@@ -11,8 +11,13 @@ required_apps = []
 # Roles shipped with the app (see fixtures/role.json)
 fixtures = [
 	{"doctype": "Role", "filters": [["name", "in", ["COSEC Attendance Manager", "COSEC Attendance User"]]]},
-	{"doctype": "Workspace", "filters": [["module", "=", "COSEC Attendance"]]},
 ]
+# NOTE: Workspace fixture was REMOVED here -- it caused the workspace
+# ("BIOROSS") to be deleted on deploy with no successful recreation,
+# and no way to recover it without a backup. Workspace's nested
+# content/links structure is a known, documented fragility point for
+# Frappe's fixture sync. Rebuild the workspace manually in Desk on each
+# site instead of relying on this mechanism.
 
 # NOTE: the dotted /api/method/... path still works for devices that
 # happen to call it directly (see api/push_api.py's module docstring), but
