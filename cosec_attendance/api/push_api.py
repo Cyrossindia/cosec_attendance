@@ -234,9 +234,21 @@ def _resolve_employee(field_1: str | None, field_5: str | None):
 		if name:
 			return name
 	if field_1:
-		name = frappe.db.get_value(
-			"COSEC Employee", {"cosec_ref_user_id": field_1}, "name"
-		) or frappe.db.get_value("COSEC Employee", {"cosec_user_id": field_1}, "name")
+		# Try the value as reported first, then a zero-padded 8-digit form
+		# and a leading-zeros-stripped form -- our own ref-user-id
+		# generator zero-pads to 8 digits (e.g. "00000987"), but a device
+		# may report it back as a plain, unpadded number (e.g. "987") in
+		# field-1, causing an exact string match to silently fail even
+		# though they represent the same value.
+		candidates = {field_1}
+		if field_1.isdigit():
+			candidates.add(field_1.zfill(8))
+			candidates.add(field_1.lstrip("0") or "0")
+		for candidate in candidates:
+			name = frappe.db.get_value("COSEC Employee", {"cosec_ref_user_id": candidate}, "name")
+			if name:
+				return name
+		name = frappe.db.get_value("COSEC Employee", {"cosec_user_id": field_1}, "name")
 		if name:
 			return name
 	return None
@@ -373,7 +385,16 @@ def updatecmd():
 				# for an on-demand manual refresh.
 				_queue_get_credential_after_enroll(row)
 		elif cmd_id in ("2", "5") and status == "1":
-			_mark_credentials_deleted(row)
+			# Delete Credential / Delete All Credentials responses are
+			# deliberately NOT propagated to clear the stored template
+			# here. Software-side storage (Finger/Face template tables,
+			# Card 1/2) is meant to act as a permanent backup regardless
+			# of what happens on the device -- if a credential gets
+			# deleted (intentionally, or lost to a device reset/factory
+			# default), it can always be restored via Set Credential
+			# without needing physical re-enrollment. Only Get Credential
+			# or a fresh Enroll ever overwrite this stored data.
+			pass
 		elif cmd_id == "6" and status == "1" and extra:
 			_store_credential_count_from_response(row, extra)
 		elif cmd_id == "8" and status == "1" and extra.get("data"):
@@ -386,36 +407,6 @@ def updatecmd():
 	sync_status_from_queue_updates()
 
 	return _respond({"cmd-avlbl": 1 if cmd_pending else 0, "status": 1}, use_xml=False)
-
-
-def _mark_credentials_deleted(command_row):
-	"""Handle Delete Credential (cmd-id 2) and Delete All Credentials
-	(cmd-id 5) responses by clearing the matching stored template slot(s)
-	on COSEC Employee. Delete All Credentials has no user-id (it's
-	device-wide per the manual) -- in that case, clear for every employee
-	assigned to this device."""
-	params = json.loads(command_row.parameters) if command_row.parameters else {}
-	user_id = params.get("user-id")
-	cred_type_number = str(params.get("cred-type", ""))  # simple set: 1-Card,2-Finger,4-Face
-
-	if user_id:
-		employee = frappe.db.get_value("COSEC Employee", {"cosec_user_id": user_id}, "name")
-		if not employee:
-			return
-		employees = [employee]
-	else:
-		employees = frappe.get_all(
-			"COSEC Employee Device Assignment", filters={"device": command_row.device}, pluck="parent"
-		)
-
-	for emp in employees:
-		if cred_type_number == "2":
-			frappe.db.delete("COSEC Finger Template", {"parent": emp})
-		elif cred_type_number == "4":
-			frappe.db.delete("COSEC Face Template", {"parent": emp})
-		# Card (1): clearing card_1/card_2 on delete isn't automatic here,
-		# since a delete doesn't specify which slot -- left as a manual
-		# edit if the admin wants to clear it.
 
 
 def _store_photo_from_response(command_row, extra: dict):
@@ -739,23 +730,14 @@ def setevent():
 			pass  # never let gap-tracking break real punch logging
 
 	if employee and evt_id == "101" and event.log_type:
-		# Dedicated raw checkin log (separate from the broader COSEC Device
-		# Event, which also covers alarms/door-status/config-change events)
-		checkin = frappe.new_doc("COSEC Raw Checkin")
-		checkin.employee = employee
-		checkin.device = serial_no
-		checkin.event_datetime = event.event_datetime
-		checkin.log_type = event.log_type
-		checkin.seq_no = seq_no
-		checkin.special_function_code = event.special_function_code
-		checkin.source_device_event = event.name
-		checkin.insert(ignore_permissions=True)
-
+		# Real punches now write directly into Employee Checkin (core hr
+		# doctype) instead of a separate COSEC Raw Checkin record --
+		# COSEC Device Event above already captures every raw event
+		# regardless, so nothing is lost even where hr/hrms isn't
+		# installed; this is just the employee-specific punch record.
 		from cosec_attendance.hr_sync import sync_checkin_to_hr
-		hr_checkin_name = sync_checkin_to_hr(employee, event.event_datetime, event.log_type, serial_no)
-		if hr_checkin_name:
-			checkin.db_set("synced_to_hr", 1, update_modified=False)
-		frappe.db.commit()
+		sync_checkin_to_hr(employee, event.event_datetime, event.log_type, serial_no,
+		                    seq_no=seq_no, source_device_event=event.name)
 
 	return _respond({"status": 1}, use_xml=use_xml)
 # 8. Unified dispatch — for devices whose "Third Party Server" screen only

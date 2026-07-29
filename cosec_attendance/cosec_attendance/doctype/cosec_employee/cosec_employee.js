@@ -382,16 +382,17 @@ frappe.ui.form.on("COSEC Employee", {
 	},
 
 	erpnext_employee_id(frm) {
-		// Auto-populate COSEC Reference Name (truncated to 15 chars, the
-		// device's actual display limit) whenever the linked ERPNext
-		// Employee changes -- deliberately done via plain JS rather than
-		// the "fetch_from" JSON property, since fetch_from forces a field
+		// Auto-populate COSEC Reference Name from the linked ERPNext
+		// Employee's FIRST NAME only (not full name) -- truncated to 15
+		// chars as a safety cap, though first names are almost always
+		// well under that anyway. Done via plain JS rather than the
+		// "fetch_from" JSON property, since fetch_from forces a field
 		// permanently read-only in Frappe's UI with no way to override
 		// that, which would defeat the whole point of this being editable.
 		if (!frm.doc.erpnext_employee_id) return;
-		frappe.db.get_value("Employee", frm.doc.erpnext_employee_id, "employee_name", (r) => {
-			if (r && r.employee_name) {
-				frm.set_value("employee_name", r.employee_name.slice(0, 15));
+		frappe.db.get_value("Employee", frm.doc.erpnext_employee_id, "first_name", (r) => {
+			if (r && r.first_name) {
+				frm.set_value("employee_name", r.first_name.slice(0, 15));
 			}
 		});
 	},
