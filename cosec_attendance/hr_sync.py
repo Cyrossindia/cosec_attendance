@@ -62,9 +62,11 @@ def sync_checkin_to_hr(cosec_employee_name: str, event_datetime, log_type: str, 
 
 
 def on_employee_update(doc, method=None):
-	"""Real-time propagation: whenever a core Employee record is saved,
-	push its Employee Name / ID / Attendance Device ID out to every
-	linked COSEC Employee record automatically -- registered via
+	"""Real-time propagation: whenever a core Employee record is saved
+	(including the very first save, i.e. when it's newly created --
+	on_update fires for both), push its First Name / Full Name / ID /
+	Attendance Device ID out to the linked COSEC Employee record --
+	creating one automatically if none exists yet. Registered via
 	doc_events in hooks.py (Employee belongs to hr/hrms, not this app, so
 	this is how we react to it without touching hr's own code at all).
 
@@ -75,13 +77,32 @@ def on_employee_update(doc, method=None):
 	customized HR setup), this silently does nothing for that one field
 	rather than erroring.
 	"""
-	linked_names = frappe.get_all("COSEC Employee", filters={"erpnext_employee_id": doc.name}, pluck="name")
-	if not linked_names:
-		return
-
-	updates = {"employee_name": doc.employee_name, "cosec_user_id": doc.name}
+	first_name = (doc.first_name or doc.employee_name or "")[:15]
+	updates = {
+		"employee_name": first_name,  # "COSEC Reference Name" -- first name only, 15-char device display limit
+		"full_employee_name": doc.employee_name,  # "HR Employee Name" -- full name, reference only
+		"cosec_user_id": doc.name,
+	}
 	if doc.meta.has_field("attendance_device_id"):
 		updates["cosec_ref_user_id"] = doc.attendance_device_id
+
+	linked_names = frappe.get_all("COSEC Employee", filters={"erpnext_employee_id": doc.name}, pluck="name")
+
+	if linked_names:
+		for cosec_employee_name in linked_names:
+			frappe.db.set_value("COSEC Employee", cosec_employee_name, updates, update_modified=False)
+	else:
+		# No COSEC Employee linked to this Employee yet -- create one
+		# automatically, rather than requiring it to be added by hand
+		# every time a new employee joins.
+		new_doc = frappe.new_doc("COSEC Employee")
+		new_doc.employee_id = doc.name  # autoname source (field:employee_id)
+		new_doc.erpnext_employee_id = doc.name
+		for fieldname, value in updates.items():
+			new_doc.set(fieldname, value)
+		new_doc.insert(ignore_permissions=True)
+
+	frappe.db.commit()
 
 	for cosec_employee_name in linked_names:
 		frappe.db.set_value("COSEC Employee", cosec_employee_name, updates, update_modified=False)
