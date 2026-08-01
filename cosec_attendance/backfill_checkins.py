@@ -26,7 +26,7 @@ import frappe
 def backfill_missing_raw_checkins():
 	device_events = frappe.get_all(
 		"COSEC Device Event",
-		filters={"evt_id": "101 - User Allowed", "employee": ["is", "set"], "log_type": ["is", "set"]},
+		filters={"evt_id": "101 - User Allowed (Access)", "employee": ["is", "set"], "log_type": ["is", "set"]},
 		fields=["name", "device", "seq_no", "employee", "event_datetime", "log_type", "special_function_code"],
 		limit_page_length=0,
 	)
