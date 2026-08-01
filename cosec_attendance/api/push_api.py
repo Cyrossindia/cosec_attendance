@@ -730,14 +730,23 @@ def setevent():
 			pass  # never let gap-tracking break real punch logging
 
 	if employee and evt_id == "101" and event.log_type:
-		# Real punches now write directly into Employee Checkin (core hr
-		# doctype) instead of a separate COSEC Raw Checkin record --
-		# COSEC Device Event above already captures every raw event
-		# regardless, so nothing is lost even where hr/hrms isn't
-		# installed; this is just the employee-specific punch record.
+		# Dedicated raw checkin log (separate from the broader COSEC Device
+		# Event, which also covers alarms/door-status/config-change events)
+		checkin = frappe.new_doc("COSEC Raw Checkin")
+		checkin.employee = employee
+		checkin.device = serial_no
+		checkin.event_datetime = event.event_datetime
+		checkin.log_type = event.log_type
+		checkin.seq_no = seq_no
+		checkin.special_function_code = event.special_function_code
+		checkin.source_device_event = event.name
+		checkin.insert(ignore_permissions=True)
+
 		from cosec_attendance.hr_sync import sync_checkin_to_hr
-		sync_checkin_to_hr(employee, event.event_datetime, event.log_type, serial_no,
-		                    seq_no=seq_no, source_device_event=event.name)
+		hr_checkin_name = sync_checkin_to_hr(employee, event.event_datetime, event.log_type, serial_no)
+		if hr_checkin_name:
+			checkin.db_set("synced_to_hr", 1, update_modified=False)
+		frappe.db.commit()
 
 	return _respond({"status": 1}, use_xml=use_xml)
 # 8. Unified dispatch — for devices whose "Third Party Server" screen only
