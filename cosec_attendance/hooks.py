@@ -51,3 +51,11 @@ doc_events = {
 		"on_update": "cosec_attendance.hr_sync.on_employee_update",
 	},
 }
+
+
+scheduler_events = {
+	"cron": {
+		"*/5 * * * *": ["cosec_attendance.device_monitor.mark_stale_devices_offline"],
+		"*/15 * * * *": ["cosec_attendance.backfill_checkins.backfill_missing_raw_checkins"],
+	}
+}
