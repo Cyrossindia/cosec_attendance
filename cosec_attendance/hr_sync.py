@@ -61,7 +61,7 @@ def sync_checkin_to_hr(cosec_employee_name: str, event_datetime, log_type: str, 
 	return checkin.name
 
 
-def on_employee_update(doc, method=None):
+def on_employee_update(doc, method=None, *args, **kwargs):
 	"""Real-time propagation: whenever a core Employee record is saved
 	(including the very first save, i.e. when it's newly created --
 	on_update fires for both), push its First Name / Full Name / ID /
@@ -85,6 +85,19 @@ def on_employee_update(doc, method=None):
 	customized HR setup), this silently does nothing for that one field
 	rather than erroring.
 	"""
+	# Guard against double-execution: renaming an Employee's own ID
+	# together with editing another field in the same save can cause
+	# Frappe to fire BOTH on_rename and on_update for that one action.
+	# Running the full sync (and especially the device push, which ends
+	# with its own .save()) twice in quick succession within the same
+	# request risked a save conflict -- track by current name (post-rename)
+	# so a genuine second update later in a different request still works
+	# normally, only this same-request double-fire is skipped.
+	processed = frappe.flags.setdefault("cosec_employee_update_processed", set())
+	if doc.name in processed:
+		return
+	processed.add(doc.name)
+
 	first_name = (doc.first_name or doc.employee_name or "")[:15]
 	updates = {
 		"employee_name": first_name,  # "COSEC Reference Name" -- first name only, 15-char device display limit
