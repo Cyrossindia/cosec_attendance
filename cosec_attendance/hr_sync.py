@@ -70,6 +70,14 @@ def on_employee_update(doc, method=None):
 	doc_events in hooks.py (Employee belongs to hr/hrms, not this app, so
 	this is how we react to it without touching hr's own code at all).
 
+	After updating an EXISTING linked COSEC Employee, this also pushes the
+	updated User Configuration out to every device that employee is
+	assigned to (the same action as clicking "Push to Device" on the form)
+	-- so an HR-side name/ID change reaches the physical device
+	automatically, with no manual re-push needed. Skipped for a
+	newly-auto-created COSEC Employee, since it can't have any devices
+	assigned yet at the moment of creation.
+
 	NOTE: "COSEC Ref User ID" is fetched from Employee's own
 	attendance_device_id field (standard ERPNext/HRMS field, labelled
 	"Attendance Device ID (Biometric/RF tag ID)" in the UI) -- if your
@@ -91,18 +99,31 @@ def on_employee_update(doc, method=None):
 	if linked_names:
 		for cosec_employee_name in linked_names:
 			frappe.db.set_value("COSEC Employee", cosec_employee_name, updates, update_modified=False)
+		frappe.db.commit()
+
+		# Push the update out to every assigned device, same as clicking
+		# the "Push to Device" button manually.
+		from cosec_attendance.device_provisioning import push_user_to_all_devices
+
+		for cosec_employee_name in linked_names:
+			employee_doc = frappe.get_doc("COSEC Employee", cosec_employee_name)
+			if not employee_doc.device_assignments:
+				continue
+			try:
+				push_user_to_all_devices(employee_doc)
+			except Exception:
+				frappe.log_error(
+					frappe.get_traceback(),
+					f"Failed to auto-push updated User Configuration for {cosec_employee_name} after HR Employee update",
+				)
 	else:
 		# No COSEC Employee linked to this Employee yet -- create one
 		# automatically, rather than requiring it to be added by hand
-		# every time a new employee joins.
+		# every time a new employee joins. No devices to push to yet.
 		new_doc = frappe.new_doc("COSEC Employee")
 		new_doc.employee_id = doc.name  # autoname source (field:employee_id)
 		new_doc.erpnext_employee_id = doc.name
 		for fieldname, value in updates.items():
 			new_doc.set(fieldname, value)
 		new_doc.insert(ignore_permissions=True)
-
-	frappe.db.commit()
-
-	for cosec_employee_name in linked_names:
-		frappe.db.set_value("COSEC Employee", cosec_employee_name, updates, update_modified=False)
+		frappe.db.commit()
