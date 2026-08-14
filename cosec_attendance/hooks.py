@@ -37,25 +37,31 @@ fixtures = [
 # leading/trailing slash) — the device appends /login, /poll, etc. itself.
 page_renderer = ["cosec_attendance.custom_page_renderer.COSECPushRenderer"]
 
+# NOTE: scheduler_events was previously declared TWICE in this file --
+# the second assignment silently overwrote the first (harmless here,
+# since the second one already had both jobs, but confusing). Merged
+# into one block below.
 scheduler_events = {
 	"cron": {
 		# Every 5 minutes: flip any COSEC Device from Online to Offline if it
 		# hasn't logged in/polled within its own poll-interval * poll-count
 		# window (with a safety buffer). See device_monitor.py for details.
 		"*/5 * * * *": ["cosec_attendance.device_monitor.mark_stale_devices_offline"],
+		# Every 15 minutes: catch and repair any real punch event missing
+		# its Raw Checkin / Employee Checkin record. See
+		# backfill_checkins.py for details.
+		"*/15 * * * *": ["cosec_attendance.backfill_checkins.backfill_missing_raw_checkins"],
 	}
 }
 
+# NOTE: on_rename was MISSING here -- Employee ID renames use a genuinely
+# different Frappe event than on_update, with a different signature
+# (old_name/new_name, not a generic "method" string). Without this line,
+# on_employee_rename() in hr_sync.py was never actually being called at
+# all, which is why an ID rename wasn't pushing to devices.
 doc_events = {
 	"Employee": {
 		"on_update": "cosec_attendance.hr_sync.on_employee_update",
+		"on_rename": "cosec_attendance.hr_sync.on_employee_rename",
 	},
-}
-
-
-scheduler_events = {
-	"cron": {
-		"*/5 * * * *": ["cosec_attendance.device_monitor.mark_stale_devices_offline"],
-		"*/15 * * * *": ["cosec_attendance.backfill_checkins.backfill_missing_raw_checkins"],
-	}
 }
