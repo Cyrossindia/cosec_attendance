@@ -80,13 +80,11 @@ def _sync_employee_to_cosec(erpnext_employee_name, cosec_employee_name):
 	if doc.meta.has_field("attendance_device_id"):
 		updates["cosec_ref_user_id"] = doc.attendance_device_id
 
-	frappe.db.set_value("COSEC Employee", cosec_employee_name, updates, update_modified=False)
-	frappe.db.commit()
-
-	# Updating employee_id's FIELD VALUE above does NOT rename the COSEC
-	# Employee document itself (autoname only applies at creation) --
-	# rename the actual record too, so its own ID (and every OTHER
-	# doctype's links to it) stay consistent with the new value.
+	# Rename the COSEC Employee record itself FIRST, before setting any
+	# field values -- doing it in the other order (values first, then
+	# rename) risked the rename process not reliably carrying forward
+	# changes just made on the old name. Renaming first, then setting
+	# field values on the confirmed-new name, is the safer order.
 	if doc.name != cosec_employee_name:
 		try:
 			frappe.rename_doc("COSEC Employee", cosec_employee_name, doc.name, force=True)
@@ -96,6 +94,9 @@ def _sync_employee_to_cosec(erpnext_employee_name, cosec_employee_name):
 				frappe.get_traceback(),
 				f"Failed to rename COSEC Employee {cosec_employee_name} to match new Employee ID {doc.name}",
 			)
+
+	frappe.db.set_value("COSEC Employee", cosec_employee_name, updates, update_modified=False)
+	frappe.db.commit()
 
 	# Push the update out to every assigned device, same as clicking the
 	# "Push to Device" button manually.
