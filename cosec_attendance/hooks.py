@@ -51,6 +51,7 @@ scheduler_events = {
 		# its Raw Checkin / Employee Checkin record. See
 		# backfill_checkins.py for details.
 		"*/15 * * * *": ["cosec_attendance.backfill_checkins.backfill_missing_raw_checkins"],
+		"* * * * *": ["cosec_attendance.reconcile_employee_sync.reconcile_employee_sync"],
 	}
 }
 
