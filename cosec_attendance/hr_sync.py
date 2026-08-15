@@ -129,6 +129,18 @@ def _already_processed_this_request(erpnext_employee_name) -> bool:
 	return False
 
 
+def before_rename(doc, old_name, new_name, merge=False):
+	"""Sets a short-lived flag the moment a rename is initiated -- before
+	Frappe queues/processes it. Confirmed reliable (unlike on_rename,
+	which in testing never fired at all for a queued/background rename
+	on this Frappe version). on_employee_update consumes this flag below,
+	since on_update IS reliably firing -- piggybacking the rename-sync
+	onto an event we know works, rather than depending on on_rename."""
+	if merge:
+		return
+	frappe.cache().set_value(f"cosec_pending_rename:{new_name}", old_name, expires_in_sec=300)
+
+
 def on_employee_update(doc, method=None):
 	"""Real-time propagation: whenever a core Employee record is saved
 	(including the very first save, i.e. when it's newly created --
@@ -137,6 +149,10 @@ def on_employee_update(doc, method=None):
 	creating one automatically if none exists yet. Registered via
 	doc_events in hooks.py (Employee belongs to hr/hrms, not this app, so
 	this is how we react to it without touching hr's own code at all).
+
+	Also consumes the "pending rename" flag set by before_rename, if
+	present -- see before_rename's docstring for why this piggybacks
+	rename-handling onto on_update instead of relying on on_rename.
 
 	NOTE: "COSEC Ref User ID" is fetched from Employee's own
 	attendance_device_id field (standard ERPNext/HRMS field, labelled
@@ -148,7 +164,16 @@ def on_employee_update(doc, method=None):
 	if _already_processed_this_request(doc.name):
 		return
 
+	old_name = frappe.cache().get_value(f"cosec_pending_rename:{doc.name}")
+	if old_name:
+		frappe.cache().delete_value(f"cosec_pending_rename:{doc.name}")
+
 	linked_names = frappe.get_all("COSEC Employee", filters={"erpnext_employee_id": doc.name}, pluck="name")
+	if not linked_names and old_name:
+		# Rename just happened and the Link-field cascade to COSEC
+		# Employee.erpnext_employee_id may not have completed yet --
+		# fall back to searching under the OLD name.
+		linked_names = frappe.get_all("COSEC Employee", filters={"erpnext_employee_id": old_name}, pluck="name")
 
 	if linked_names:
 		for cosec_employee_name in linked_names:

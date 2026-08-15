@@ -63,5 +63,6 @@ doc_events = {
 	"Employee": {
 		"on_update": "cosec_attendance.hr_sync.on_employee_update",
 		"on_rename": "cosec_attendance.hr_sync.on_employee_rename",
+		"before_rename": "cosec_attendance.hr_sync.before_rename",
 	},
 }
