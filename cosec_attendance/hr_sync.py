@@ -184,6 +184,11 @@ def on_employee_rename(doc, old_name, new_name, merge=False):
 	this runs. Falls back to searching by new_name only if nothing is
 	found under the old name (defensive, shouldn't normally be needed).
 	"""
+	frappe.log_error(
+		f"on_employee_rename FIRED: old_name={old_name!r}, new_name={new_name!r}, merge={merge}",
+		"COSEC Rename Diagnostic",
+	)
+
 	if merge:
 		return  # a merge is a different operation entirely; don't auto-sync/push for it
 
@@ -193,6 +198,11 @@ def on_employee_rename(doc, old_name, new_name, merge=False):
 	linked_names = frappe.get_all("COSEC Employee", filters={"erpnext_employee_id": old_name}, pluck="name")
 	if not linked_names:
 		linked_names = frappe.get_all("COSEC Employee", filters={"erpnext_employee_id": new_name}, pluck="name")
+
+	frappe.log_error(
+		f"on_employee_rename lookup result: linked_names={linked_names!r}",
+		"COSEC Rename Diagnostic",
+	)
 
 	for cosec_employee_name in linked_names:
 		_sync_employee_to_cosec(new_name, cosec_employee_name)
