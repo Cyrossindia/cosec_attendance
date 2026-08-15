@@ -129,13 +129,14 @@ def _already_processed_this_request(erpnext_employee_name) -> bool:
 	return False
 
 
-def before_rename(doc, old_name, new_name, merge=False):
+def before_rename(doc, method, old_name, new_name, merge=False):
 	"""Sets a short-lived flag the moment a rename is initiated -- before
-	Frappe queues/processes it. Confirmed reliable (unlike on_rename,
-	which in testing never fired at all for a queued/background rename
-	on this Frappe version). on_employee_update consumes this flag below,
-	since on_update IS reliably firing -- piggybacking the rename-sync
-	onto an event we know works, rather than depending on on_rename."""
+	Frappe queues/processes it. Confirmed reliable via direct traceback
+	evidence (unlike on_rename, which never fired at all for a queued/
+	background rename on this Frappe version). on_employee_update
+	consumes this flag below, since on_update IS reliably firing --
+	piggybacking the rename-sync onto an event we know works, rather
+	than depending on on_rename."""
 	if merge:
 		return
 	frappe.cache().set_value(f"cosec_pending_rename:{new_name}", old_name, expires_in_sec=300)
